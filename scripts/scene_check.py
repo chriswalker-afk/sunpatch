@@ -129,7 +129,9 @@ try:
         assert page.locator('#object-workbench').is_hidden()
         assert page.locator('#price').evaluate("(n)=>document.activeElement===n")
         open_prop(page,'policy')
-        page.locator('.speech').click()
+        # The speech bubble contains protected dialogue buttons at some widths.
+        # Click its non-interactive text to exercise outside dismissal.
+        page.locator('.speech p').click()
         assert page.locator('#object-workbench').is_hidden()
         open_prop(page,'radio')
         page.locator('.motion-switch').click()
