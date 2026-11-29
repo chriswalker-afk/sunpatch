@@ -1,46 +1,50 @@
 # Sunpatch — development status
 
-**Checkpoint:** 2026-11-29. This is a recorded observation, not a guarantee of current repository state. Read the latest active PR checkpoint and verify live refs before resuming. See [acceptance gates](docs/ACCEPTANCE.md) and [handover](docs/HANDOVER.md).
+**Checkpoint:** 2026-11-29 (Asia/Brunei). Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
 
-## Active gameplay milestone: PR11 — Shop economy
+## Last accepted gameplay milestone: PR11 — Shop economy
 
-- [GitHub PR #12](https://github.com/chriswalker-afk/sunpatch/pull/12): open, not merged.
-- Branch: `pr11-shop-economy`.
-- Verified head: `94a6ef160a657621a57ac0f7271f5bab78f242ac`.
-- Observed main: `535fb03186750e15db70ebdfa1ff840cb65af906`.
-- [Scene QA run 46249579814, attempt 1](https://github.com/chriswalker-afk/sunpatch/actions/runs/46249579814): completed, success, exact recorded head.
-- Milestone brief: [PR11.md on the tested revision](https://github.com/chriswalker-afk/sunpatch/blob/94a6ef160a657621a57ac0f7271f5bab78f242ac/docs/PR11.md).
+- [GitHub PR #12](https://github.com/chriswalker-afk/sunpatch/pull/12): accepted and merged.
+- Exact tested head: `94a6ef160a657621a57ac0f7271f5bab78f242ac`.
+- Verified gameplay merge commit on main: `79bb5f6e1e826fcab9315d09cd67b73392774aa4`.
+- [Scene QA run 46249579814, attempt 1](https://github.com/chriswalker-afk/sunpatch/actions/runs/46249579814): success for the exact tested head.
+- Documentation-only [PR #13](https://github.com/chriswalker-afk/sunpatch/pull/13) merged first at `ca5fe3df976255a9f26a963ab7c1c4697e025b45`; [run 46252880609](https://github.com/chriswalker-afk/sunpatch/actions/runs/46252880609) passed all seven jobs. Compared tested gameplay head to actual gameplay merge: only AGENTS.md, DEVELOPMENT_STATUS.md, README.md, docs/ACCEPTANCE.md, docs/HANDOVER.md differ. No runtime, asset, test, workflow or build inputs changed. Existing exact-head automated and graphical evidence therefore remains applicable.
+- [PR11 brief](docs/PR11.md); [graphical review checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/12#issuecomment-7254542913); [final acceptance record](https://github.com/chriswalker-afk/sunpatch/pull/12#issuecomment-7254558537).
 
-| Gate | State at checkpoint | Evidence |
-|---|---|---|
-| Unit tests | PASS: 67/67, 0 failed, skipped or cancelled | [Mathematics job](https://github.com/chriswalker-afk/sunpatch/actions/runs/46249579814/job/141304504234), TAP totals checked |
-| Authored encounters | PASS: automated coverage of all 72 (12 × 6) | Mathematics job, including all 72 simulated encounters preserving inventory identity, cost and cash; browser regression |
-| Static build | PASS | [Build job](https://github.com/chriswalker-afk/sunpatch/actions/runs/46249579814/job/141304504445) |
-| Original practice, 12 training shifts and replay | PASS: 60 automated training playthroughs (12 × 5) | Five successful browser jobs; exact-head scene_check.py loops reviewed |
-| Inventory, missing-value protection, record-only paths | PASS (automated regression) | Mathematics and browser jobs |
-| Both deterministic economy days | PASS: 10 automated journeys (2 × 5) | Five successful browser jobs; exact-head economy assertions reviewed |
-| Keyboard, emulated touch, resize, animation | PASS (automated regression) | Five successful browser jobs; source checks reviewed |
-| Actual screenshot inspection | PENDING, all five sizes | Artifacts and read-only evidence steps available; no images inspected in this workflow-documentation session |
-| Final merge | BLOCKED on manual graphical acceptance and final live-ref verification | Do not merge merely because CI passed |
+| Gate | Verified result |
+|---|---|
+| Unit tests | PASS: 67/67; zero failures, skips or cancellations |
+| Authored encounters | PASS: all 72 (12 × 6) covered |
+| Static build | PASS |
+| Practice and 12 independent training shifts | PASS: 60 automated training playthroughs (12 × 5) |
+| Inventory, missing values, record-only transactions | PASS: automated regression |
+| Economy | PASS: both deterministic demonstrations at every size (10 journeys), accounting and rent invariants |
+| Keyboard, emulated touch, resize, animation | PASS: automated regression |
+| Actual screenshot review | PASS: five viewports; 24 checksum-verified read-only sheets of actual browser captures |
+| Final merge | PASS: confirmed merged and main at gameplay merge commit before this documentation update |
 
-## Viewport evidence register
+### Graphical evidence register
 
-All browser jobs, screenshot uploads and read-only evidence steps reported success. Artifact IDs below were listed as unexpired at the checkpoint. A successful upload is not a visual pass.
+Source: run 46249579814, attempt 1. Read-only CI contact sheets decoded, checksum-verified and visually inspected. Original ZIPs were not separately extracted.
 
-| Viewport | Browser job ID | Screenshot artifact ID | Automated | Actual inspection |
-|---|---:|---:|---|---|
-| 1920×1080 | 141304504406 | 15305119648 | PASS | PENDING |
-| 1366×768 | 141304504363 | 15305631198 | PASS | PENDING |
-| 1280×720 | 141304504392 | 15305685567 | PASS | PENDING |
-| 1024×768 | 141304504385 | 15305466839 | PASS | PENDING |
-| 844×390 | 141304504474 | 15305755858 | PASS | PENDING |
+| Viewport | Browser job | Screenshot artifact | Reviewed sheets |
+|---|---:|---:|---|
+| 1920×1080 | 141304504406 | 15305119648 | economy, inventory, overview, mixed — PASS |
+| 1366×768 | 141304504363 | 15305631198 | economy, inventory, overview, mixed — PASS |
+| 1280×720 | 141304504392 | 15305685567 | economy, inventory, overview, mixed — PASS |
+| 1024×768 | 141304504385 | 15305466839 | economy, inventory, overview, mixed — PASS |
+| 844×390 | 141304504474 | 15305755858 | economy, inventory, overview, mixed, shift-8 through shift-11 — PASS |
 
-## Exact next action
+All 11 economy, 10 inventory and 15 overview frames per viewport inspected; mixed detail crops checked at all five sizes and guided/correction detail crops additionally inspected at 844×390. No blocking composition defect found. Refund unknowns, cash/tax, rent states, independent mixed prompts, correction working, lot conditions and core controls remain clear. Other inherited guided panels remain covered by prior acceptance and current automated tests; redundant original images were not re-extracted. No gameplay fix was needed in the acceptance session.
 
-1. Recheck PR #12 head/base and run/attempt metadata. If unchanged, reuse the recorded automated results; do not run them again just because a new chat started.
-2. Inspect actual PR11 screenshot evidence at each pending viewport, particularly 844×390: selector/menu, till, tax and accounts, inventory, receipts/returns, closing ledger, rent due/paid/failed; preserve inherited training and practice appearance. Use the read-only evidence fallback in [ACCEPTANCE.md](docs/ACCEPTANCE.md) if ZIP extraction is unavailable. Record exact filenames or sheet labels, findings and any required fixes in PR #12.
-3. If a flaw requires a code change, commit the fix, verify new exact-head CI and affected graphical evidence. If evidence cannot be inspected, mark blocked and do not merge.
-4. Merge PR11 only once all acceptance gates pass and the user's merge instruction applies. Confirm the actual merge result and update the handover.
-5. Next gameplay milestone: PR12 — Dynamic customer generation. Follow the agreed specification (seeded reproducibility, mathematical validation, stock awareness, financial feasibility); preserve original practice, authored training and deterministic economy demonstrations. Consult the roadmap and relevant existing engine/inventory/economy contracts before implementation; this checkpoint is not a full generator specification.
+PR11 happy-path closing totals: cash $153.50, available $144.50, tax $9.00, inventory $151.30, net sales $90.00, COGS $50.00, profit $15.00, rent paid $25.00. Cash-short demonstration: $10.00 remaining, rent unpaid and failed state.
 
-Workflow documentation is intentionally separate from the active gameplay branch. A documentation change must not silently change or replace the tested PR11 head.
+## Next gameplay milestone: PR12 — Dynamic customer generation
+
+**Not started.** No generator code, tests or feature branch created in the acceptance session.
+
+Start a fresh implementation session. Verify main and any open PRs. Read [ROADMAP.md](docs/ROADMAP.md), [GAME_DESIGN.md](docs/GAME_DESIGN.md), [CURRICULUM.md](docs/CURRICULUM.md), [PR11.md](docs/PR11.md) and the relevant current engine/inventory/economy contracts; follow the agreed generator specification (seeded reproducibility, mathematical validation, stock-aware and financially feasible generation). Do not alter the original practice, all 12 authored training shifts or deterministic economy demonstrations. Require bounded generation, graceful exhaustion and targeted tests for invalid/unavailable candidates, reproducible seeds and transaction feasibility. Preserve and extend all existing regression/visual gates. Open a focused PR and checkpoint its exact head and verification state before ending the implementation session; leave final acceptance for a bounded follow-up.
+
+**Next action:** implement PR12 from the accepted baseline in a new conversation. Do not rerun PR11's unchanged acceptance just to resume. New PR12 changes must pass their own exact-head CI and graphical acceptance.
+
+This file is a docs-only post-merge status update; the linked gameplay merge commit is the verified runtime baseline. No post-merge deployment verification was requested or performed.
