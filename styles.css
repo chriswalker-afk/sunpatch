@@ -198,3 +198,6 @@
 .speech p,.backwall[data-expanded] .speech p{font-size:16px;line-height:1.18}
 }
 @media(prefers-reduced-motion:reduce){.customer{will-change:auto}}
+
+/* Portraits must rest on the shop sill rather than vertically centre in a narrow window. */
+@media(min-height:651px) and (max-width:1100px) and (orientation:landscape){.backwall[data-expanded] .customer{left:24%;width:74%;height:91%}}
