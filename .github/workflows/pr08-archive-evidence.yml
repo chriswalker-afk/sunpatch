@@ -1,0 +1,69 @@
+name: PR08 archived visual evidence
+on:
+  push:
+    branches: [qa-pr08-archive-review]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    name: Review ${{ matrix.size }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [1920x1080, 1366x768, 1280x720, 1024x768, 844x390]
+    steps:
+      - name: Verify and download exact original screenshot archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15297651656 --jq '.workflow_run.head_sha' | grep -Fx 4861b4dd27bc54ea54fc7d360e36634505c2b601
+          gh api repos/${{ github.repository }}/actions/artifacts/15297651656/zip > evidence.zip
+          python -m pip install pillow
+      - name: Print compressed contact sheets from original browser images
+        env:
+          SIZE: ${{ matrix.size }}
+        run: |
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          import base64, io, os, zipfile, pathlib, hashlib
+          size=os.environ['SIZE']
+          w,h=map(int,size.split('x'))
+          z=zipfile.ZipFile('evidence.zip')
+          names={pathlib.PurePosixPath(n).name:n for n in z.namelist() if n.endswith('.png')}
+          def load(suffix):
+              key=size+'-'+suffix+'.png'
+              if key not in names: raise RuntimeError('Missing original screenshot: '+key)
+              im=Image.open(io.BytesIO(z.read(names[key]))).convert('RGB')
+              assert im.size==(w,h),(key,im.size)
+              return im
+          def emit(label,entries,columns=3,thumbw=640):
+              thumbs=[]
+              for name,crop in entries:
+                  im=load(name)
+                  if crop: im=im.crop((int(w*crop[0]),int(h*crop[1]),int(w*crop[2]),int(h*crop[3])))
+                  im.thumbnail((thumbw,640),Image.Resampling.LANCZOS)
+                  thumbs.append((name,im))
+              rh=max(im.height for _,im in thumbs)+25
+              sheet=Image.new('RGB',(columns*thumbw,((len(thumbs)+columns-1)//columns)*rh),'#eee4d2')
+              draw=ImageDraw.Draw(sheet)
+              for k,(name,im) in enumerate(thumbs):
+                  x=(k%columns)*thumbw;y=(k//columns)*rh
+                  draw.text((x+5,y+5),size+' '+name,fill='#3d3d3d')
+                  sheet.paste(im,(x,y+25))
+              buf=io.BytesIO();sheet.save(buf,format='JPEG',quality=72,optimize=True)
+              raw=buf.getvalue(); data=base64.b64encode(raw).decode()
+              print('QA_START '+label+' '+str(len(data))+' '+hashlib.sha256(raw).hexdigest(),flush=True)
+              for i in range(0,len(data),3000):
+                  print('QA_B64 '+label+' '+str(i//3000)+' '+data[i:i+3000],flush=True)
+              print('QA_END '+label,flush=True)
+          emit('selector-and-scenes',[('training-selector',None)]+[('successive-'+str(n)+'-item-0',None) for n in (5,6,7)]+[('successive-'+str(n)+'-rules-1',None) for n in (5,6,7)]+[('training-'+str(n)+'-complete',None) for n in (5,6,7)])
+          # Zoom the expanded notice/workbench and speech area to review the actual
+          # text, controls, fading, condition clues, and correction equations.
+          # Preserve original scene in the first contact sheet.
+          c=(.105,0,.49,.54) if w==844 else (.12,0,.48,.69)
+          for n in (5,6,7):
+              prefix='successive-'+str(n)+'-'
+              emit('shift-'+str(n),[(prefix+suffix,c) for suffix in ('item-0','item-1','rules-0','rules-1','multipliers-0','multipliers-1','calculate-0','calculate-1','independent','correction')],columns=3,thumbw=520)
+          PY
