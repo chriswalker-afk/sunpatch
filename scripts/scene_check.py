@@ -23,6 +23,8 @@ try:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda response: errors.append(str(response.status)+" "+response.url) if response.status >= 400 else None)
         page.goto(f"http://127.0.0.1:{server.server_port}/")
+        assert not errors, errors
+        page.wait_for_function("!document.querySelector('.confirm').disabled")
         page.locator("#price").fill("2.50")
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
@@ -60,7 +62,7 @@ try:
         # preserving core controls and requiring neither document nor panel scroll.
         def open_prop(target, key):
             target.locator('[data-preview="'+key+'"]').click()
-            assert target.locator('#object-workbench').is_visible()
+            assert target.locator('#object-workbench').is_visible(), (key, errors)
             assert target.locator('[data-preview="'+key+'"]').get_attribute("aria-expanded") == "true"
             assert target.locator('[aria-expanded=true]').count() == 1
         def assert_expanded_layout(target, width, height, key):

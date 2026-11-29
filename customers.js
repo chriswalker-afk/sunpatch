@@ -154,9 +154,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
         return animate(node,[{transform:'none',opacity:1},{transform:'translate('+((end.x-start.x)*.55)+'px,'+((end.y-start.y)*.55-22)+'px) rotate(8deg)',opacity:1,offset:.55},{transform:'translate('+(end.x-start.x)+'px,'+(end.y-start.y)+'px) scale(.65)',opacity:0}],{duration:440,easing:'ease-in-out'}).finally(()=>node.remove());
       }
       const item=trayArt.cloneNode(true);item.style.visibility='';item.classList.add('handoff-art');
-      const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent='
-}
-;
+      const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent=String.fromCharCode(36);
       // Damaged apple is placed in compost storage, not onto fresh stock.
       const destination=visit().id==='milo-apple'?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
       try { await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]); }

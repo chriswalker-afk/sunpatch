@@ -247,3 +247,5 @@
 .calculator{padding:3px;grid-template-rows:24px 25px minmax(0,1fr);gap:2px}
 .calc-small{height:24px}.keys{gap:2px}.keys button{border-bottom-width:2px}
 }
+
+@media(max-height:440px) and (orientation:landscape){.calculator{padding:2px;grid-template-rows:24px 24px minmax(0,1fr);gap:1px}.keys{gap:1px}}

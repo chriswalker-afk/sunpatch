@@ -86,3 +86,7 @@ test('calculator approximate display retains exact value and supports clear/back
  assert.equal(calc(['9','9','9','9','9','9','9','9','9','9','9','*','9','=']).error,'Out of range');
  assert.equal(calc(['9','9','9','9','9','9','9','9','9','9','9','9']).display,'99999999999');
 });
+
+// Import the presentation module in Node as a syntax/linkage regression guard.
+import {mountCustomers} from '../customers.js';
+test('customer module imports without DOM side effects',()=>assert.equal(typeof mountCustomers,'function'));
