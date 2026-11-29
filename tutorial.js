@@ -1,4 +1,4 @@
-import {getPolicy} from './pricing-policies.js';
+import {getVisitPolicy} from './training-shifts.js';
 import {problemForVisit} from './visit-pricing.js';
 import {solveProblem,parseMoneyInput,formatMoney} from './percentage-engine.js';
 
@@ -15,7 +15,7 @@ export function tutorialEvent(state,event,visit){
   if(event.type==='settled')return {...state,step:state.enabled?'success':'offer'};
   if(event.type==='failed'||event.type==='complete')return {...state,step:'finished'};
   if(!state.enabled)return state;
-  const policy=getPolicy(visit.item.policy);
+  const policy=getVisitPolicy(visit);
   if(event.type==='mistake')return {...state,step:'correct',attempted:false};
   if(state.step==='inspect'&&event.type==='inspect')return {...state,step:'guide'};
   if(state.step==='guide'&&event.type==='guide'&&event.page===policy.page)return {...state,step:'multiplier'};
@@ -30,7 +30,7 @@ export function tutorialEvent(state,event,visit){
   return state;
 }
 export function tutorialView(state,visit,phase='trading'){
-  const item=visit.item, policy=getPolicy(item.policy), p=policy.percent;
+  const item=visit.item, policy=getVisitPolicy(visit), p=policy.percent;
   const guided=state.level===0||state.full;
   const solution=solveProblem(problemForVisit(visit));
   // Current visit fixtures have finite decimal multipliers. Extract the exact
@@ -43,7 +43,7 @@ export function tutorialView(state,visit,phase='trading'){
   if(phase==='complete'||phase==='failed'||state.step==='finished')return view(null,'Sprig','Ring the bell for a fresh shift.',null,null);
   if(phase==='settled'||state.step==='success')return view(state.enabled?'bell':null,'Ring bell','Trade done! Ring the bell.',null,null);
   if(state.step==='offer'){
-    const intro=state.level===0?'Hi! I’m Sprig. Want a guided first trade?':state.level===1?'Try this one. I can guide you again.':state.level===2?'Spot the repair. Which rule fits?':'Try this trade on your own.';
+    const intro=state.level===0?'Hi! I’m Sprig. Want a guided first trade?':state.level===1?'Try this one. I can guide you again.':state.level===2?'Look at the condition. Which rule fits?':'Try this trade on your own.';
     return view(state.level===0&&!state.paused?'sprig':null,'Ask Sprig',intro,'start','Guide me');
   }
   if(state.step==='inspect')return view('item','Inspect','Look at the '+item.name.toLowerCase()+'. Tap the tray.','inspect','Inspect');

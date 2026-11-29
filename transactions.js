@@ -1,4 +1,4 @@
-import {VISITS} from './visits.js';
+import {getShift} from './training-shifts.js';
 import {problemForVisit} from './visit-pricing.js';
 import {solveProblem,validateAnswer,formatMoney} from './percentage-engine.js';
 
@@ -11,8 +11,9 @@ export const STOCK=Object.freeze({
   spade:{name:'Spades',retail:3000},compost:{name:'Compost',retail:900}
 });
 const lot=(id,key,quantity,condition,short,available=true)=>({id,key,quantity,condition,short,available});
-export function createShift(){
-  return {index:0,phase:'trading',cashCents:10000,trust:80,records:[],
+export function createShift(shiftId='practice'){
+  const chosen=getShift(shiftId);
+  return {shiftId:chosen.id,index:0,phase:'trading',cashCents:10000,trust:80,records:[],
     wrongAttempts:0,firstAttemptCorrect:0,currentMistakes:0,lastWrongCents:null,
     lots:[
       lot('apple-fresh','apple',8,'Fresh','fresh'),
@@ -42,7 +43,7 @@ const acquire={
 };
 const reply=(state,status,extra={})=>({state,status,...extra});
 export function submitPrice(state,visitId,raw){
-  const visit=VISITS[state.index];
+  const chosen=getShift(state.shiftId), visit=chosen.visits[state.index];
   if(!visit||visit.id!==visitId||state.phase!=='trading')return reply(state,'ignored');
   const problem=problemForVisit(visit);
   const result=validateAnswer(problem,raw);
@@ -50,7 +51,7 @@ export function submitPrice(state,visitId,raw){
   if(result.status==='incorrect'){
     const counted=state.lastWrongCents!==result.submittedCents;
     const trust=Math.max(0,state.trust-(counted?10:0));
-    const next=counted?{...state,trust,phase:trust===0?'failed':'trading',
+    const next=counted?{...state,trust,phase:trust===0&&!chosen.training?'failed':'trading',
       wrongAttempts:state.wrongAttempts+1,currentMistakes:state.currentMistakes+1,
       lastWrongCents:result.submittedCents}:state;
     return reply(next,'incorrect',{direction:result.direction,counted,solution:solveProblem(problem)});
@@ -58,6 +59,11 @@ export function submitPrice(state,visitId,raw){
   const solved=solveProblem(problem);
   const amount=solved.answerCents;
   const buying=visit.item.direction==='buy';
+  // Training trades are simulated: no cash or lot constraint, even at zero trust.
+  if(chosen.training){
+    const record={id:visit.id,customer:visit.customer.name,item:visit.item.name,condition:visit.item.condition,direction:visit.item.direction,amountCents:amount,cashDelta:0,balanceCents:state.cashCents};
+    return reply({...state,phase:'settled',records:[...state.records,record],trust:Math.min(100,state.trust+2),firstAttemptCorrect:state.firstAttemptCorrect+(state.currentMistakes===0?1:0)},'correct',{record});
+  }
   if(buying&&state.cashCents<amount)return reply(state,'blocked',{reason:'funds'});
   let lots;
   if(buying){
@@ -82,8 +88,9 @@ export function submitPrice(state,visitId,raw){
     'correct',{record});
 }
 export function advanceShift(state,visitId){
-  if(state.phase!=='settled'||VISITS[state.index]?.id!==visitId)return state;
-  if(state.index===VISITS.length-1)return {...state,phase:'complete'};
+  const visits=getShift(state.shiftId).visits;
+  if(state.phase!=='settled'||visits[state.index]?.id!==visitId)return state;
+  if(state.index===visits.length-1)return {...state,phase:'complete'};
   return {...state,index:state.index+1,phase:'trading',currentMistakes:0,lastWrongCents:null};
 }
 export const signedMoney=n=>(n<0?'−':'+')+formatMoney(Math.abs(n));

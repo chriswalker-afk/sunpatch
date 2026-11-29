@@ -1,7 +1,7 @@
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
 import {mountCalculator} from './calculator.js';
-import {guideRules} from './pricing-policies.js';
+import {getShift,SHIFTS,rulesForShift} from './training-shifts.js';
 import {mountCustomers} from './customers.js';
 import {VISITS,dollars} from './visits.js';
 // PR03: one non-modal object at a time; customer visits drive the inspection details.
@@ -22,11 +22,12 @@ const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm')
 const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
 
-const rules = guideRules();
+const chosen=()=>getShift(shift.shiftId);
 const art = id => '<svg class="art detail-art" aria-hidden="true" focusable="false"><use href="assets/objects.svg#'+id+'"/></svg>';
 const fact = (label, value) => '<div class="detail-fact"><span>'+label+'</span><strong>'+value+'</strong></div>';
 const paper = (label, value, note) => '<div class="notice-detail"><span>'+label+'</span><strong>'+value+'</strong><p>'+note+'</p></div>';
 function rulePage() {
+  const rules=rulesForShift(shift.shiftId);
   return '<div class="guide-page"><div class="guide-tabs" role="group" aria-label="Price guide pages">'+
     Object.keys(rules).map(key => '<button type="button" class="paper-tab" data-guide-page="'+key+'" aria-pressed="'+(guidePage===key)+'">'+(key==='produce'?'Produce':'Supplies')+'</button>').join('')+
     '</div><dl class="rule-list">'+rules[guidePage].map(([label,value,kind])=>'<div><dt>'+label+'</dt><dd class="'+kind+'">'+value+'</dd></div>').join('')+'</dl></div>';
@@ -41,9 +42,9 @@ function describe(id) {
     case 'policy': return {kind:'guide',title:'Price guide',html:rulePage()};
     case 'ledger': {
       const records=shift.records;
-      const record=records[receiptPage];
-      const journal=record?'<small>RECEIPT '+(receiptPage+1)+'/'+records.length+'</small><strong>'+record.item+'</strong><b class="ledger-delta">'+signedMoney(record.cashDelta)+'</b><div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button><button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage===records.length-1?'disabled':'')+'>›</button></div>':'<small>TRANSACTIONS</small><p>No entries yet.</p><span class="ledger-rule"></span>';
-      return {kind:'ledger',title:'Shop ledger',html:'<div class="ledger-spread"><div class="ledger-page"><small>PRACTICE</small><strong>Cash</strong><b>'+dollars(shift.cashCents)+'</b><span class="ledger-rule"></span><strong>Trades</strong><b>'+records.length+'/4</b></div><div class="ledger-page journal">'+journal+'</div></div>'};
+      const record=records[receiptPage], training=chosen().training;
+      const journal=record?'<small>RECEIPT '+(receiptPage+1)+'/'+records.length+'</small><strong>'+record.item+'</strong><b class="ledger-delta">'+(training?dollars(record.amountCents):signedMoney(record.cashDelta))+'</b><div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button><button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage===records.length-1?'disabled':'')+'>›</button></div>':'<small>TRANSACTIONS</small><p>No entries yet.</p><span class="ledger-rule"></span>';
+      return {kind:'ledger',title:'Shop ledger',html:'<div class="ledger-spread"><div class="ledger-page"><small>'+(training?'SHIFT '+chosen().id:'PRACTICE')+'</small><strong>'+(training?'First try':'Cash')+'</strong><b>'+(training?shift.firstAttemptCorrect+'/'+records.length:dollars(shift.cashCents))+'</b><span class="ledger-rule"></span><strong>Trades</strong><b>'+records.length+'/'+chosen().visits.length+'</b></div><div class="ledger-page journal">'+journal+'</div></div>'};
     }
     case 'item': {
       const i=currentVisit.item;
@@ -63,7 +64,7 @@ function describe(id) {
     }
     case 'trust': return {kind:'trust',title:'Community plant',html:'<div class="plant-detail">'+art('potplant')+'<div class="plant-note">'+fact('Community trust',shift.trust+'%')+'<strong>'+trustLabel()+'</strong><p>A gift from the neighbourhood.</p></div></div>'};
     case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
-    case 'rent': return {kind:'rent',title:'Practice shift',html:paper('Rent today','$0.00','Serve four visitors.')};
+    case 'rent': return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>Choose a shift · restarts play</p><div class="shift-options">'+SHIFTS.map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+'</div></div>'};
     case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
     case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings"><p>Radio is quiet.</p><button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
     default: throw new Error('Unknown scene object: '+id);
@@ -109,6 +110,8 @@ for (const trigger of triggers) {
 }
 closeKey.addEventListener('click', () => closeObject());
 body.addEventListener('click', event => {
+  const selection=event.target.closest('[data-shift-id]');
+  if(selection&&active==='rent'){chooseShift(selection.dataset.shiftId);return;}
   const coach=event.target.closest('[data-coach-action]');
   if(coach&&active==='sprig'){coachAction(coach.dataset.coachAction);return;}
   const ledgerKey=event.target.closest('[data-receipt]');
@@ -172,11 +175,26 @@ function coachAction(action){
   else if(action==='mental'){guideEvent({type:'mental'});price.focus({preventScroll:true});}
   else if(action==='focus-till')price.focus({preventScroll:true});
 }
+function chooseShift(id){
+  if(!customerController?.canSwitch())return;
+  const next=getShift(id);
+  shift=createShift(id);tutorial=createTutorial();working=null;receiptPage=0;ready=false;
+  closeObject({restore:false});
+  customerController.switchVisits(next.visits);
+  byId.get('rent').focus({preventScroll:true});
+}
 function isClosed(){return shift.phase==='complete'||shift.phase==='failed';}
 function trustLabel(){return shift.trust>=90?'Thriving':shift.trust>=60?'Healthy':shift.trust>=25?'Struggling':'Critical';}
 function sync(){
   shop.dataset.shift=shift.phase;
-  shop.querySelector('.drawer strong').textContent=dollars(shift.cashCents);
+  shop.dataset.trainingShift=shift.shiftId;
+  const selected=chosen(), training=selected.training;
+  shop.querySelector('.drawer strong').textContent=training?shift.records.length+'/'+selected.visits.length:dollars(shift.cashCents);
+  shop.querySelector('.drawer > span').textContent=training?'Served':'Cash';
+  const notice=byId.get('rent');
+  notice.querySelector('.rent-paper > span').textContent=training?'Shift '+selected.id:'Practice';
+  notice.querySelector('.rent-paper small').textContent=training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
+  notice.setAttribute('aria-label','Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
   const plant=shop.querySelector('[data-preview=trust]');
   plant.setAttribute('aria-label','Community plant, trust '+shift.trust+' percent');
   plant.dataset.health=trustLabel().toLowerCase();
@@ -256,8 +274,8 @@ price.addEventListener('input',()=>{
 customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig')render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){shift=advanceShift(shift,visit.id);if(shift.phase==='complete'){guideEvent({type:'complete'});setReceipt('paid','SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger')render();sync();return shift.phase;},
-  onReplay(){shift=createShift();working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
+  onNext(visit){shift=advanceShift(shift,visit.id);if(shift.phase==='complete'){guideEvent({type:'complete'});setReceipt('paid','SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger')render();sync();if(shift.phase==='complete'&&chosen().training){openObject('ledger',{focus:false,toggle:false});}return shift.phase;},
+  onReplay(){shift=createShift(shift.shiftId);working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
 sync();
 
