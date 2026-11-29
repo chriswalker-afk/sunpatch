@@ -30,7 +30,7 @@ function rulePage() {
   const rules=rulesForShift(shift.shiftId);
   return '<div class="guide-page"><div class="guide-tabs" role="group" aria-label="Price guide pages">'+
     Object.keys(rules).map(key => '<button type="button" class="paper-tab" data-guide-page="'+key+'" aria-pressed="'+(guidePage===key)+'">'+(key==='produce'?'Produce':'Supplies')+'</button>').join('')+
-    '</div><dl class="rule-list">'+rules[guidePage].map(([label,value,kind])=>'<div><dt>'+label+'</dt><dd class="'+kind+'">'+value+'</dd></div>').join('')+'</dl></div>';
+    '</div><dl class="rule-list">'+rules[guidePage].map(([label,value,kind])=>'<div><dt>'+label+'</dt><dd class="'+kind+'">'+value+'</dd></div>').join('')+'</dl>'+(chosen().skill>=5?'<p class="successive-guide-note">Each rule uses the new price. Follow the item’s order.</p>':'')+'</div>';
 }
 function describe(id) {
   if (id.startsWith('stock-')) {
@@ -53,8 +53,9 @@ function describe(id) {
     case 'sprig': {
       // Show authoritative working only after a mathematical mistake.
       if(working){
-        const equations=working.steps.filter(s=>s.kind!=='answer').map(s=>s.equation.split('; multiplier = ')[0]);
-        return {kind:'working',title:'Sprig',html:'<div class="working-note"><small>Check the price · try again</small>'+equations.map(e=>'<p>'+e+'</p>').join('')+'</div>'};
+        const successive=currentVisit.skill>=5;
+        const equations=working.steps.filter(s=>successive?s.kind==='apply'||s.kind==='round':s.kind!=='answer').map(s=>s.equation.split('; multiplier = ')[0]);
+        return {kind:'working',title:'Sprig',html:'<div class="working-note'+(successive?' successive-working':'')+'"><small>Check the price · try again</small>'+(successive?'<div class="successive-correction">Don’t add rates. Each change uses the new price.</div>':'')+equations.map(e=>'<p>'+e+'</p>').join('')+'</div>'};
       }
       const v=tutorialView(tutorial,currentVisit,shift.phase);
       const action=v.action?'<button type="button" class="coach-button" data-coach-action="'+v.action+'">'+v.label+'</button>':'';

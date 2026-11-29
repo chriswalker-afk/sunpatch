@@ -14,7 +14,18 @@ const decrease=(insect,refurbished,freshness)=>[
   rule('refurbished-equipment','Refurbished equipment','supplies','decrease',refurbished),
   rule('reduced-freshness','Reduced freshness','produce','decrease',freshness)
 ];
+// Successive rules are fictional shift-local policies, applied in the order
+// shown on the item ticket. A pair stays on one guide page for this milestone.
+const pairRules=(a,b,c,d)=>[
+  rule(...a),rule(...b),rule(...c),rule(...d)
+];
 const GOODS={
+  localApple:{name:'Apple',art:'local-organic-apple',stockKey:'apple',policies:['organic','local'],detail:'Seal and farm tag.'},
+  handSeeds:{name:'Seed pack',art:'handpacked-heritage',stockKey:'seeds',policies:['heritage','handpacked'],detail:'Variety badge, tied packet.'},
+  bruisedApple:{name:'Apple',art:'bruised-damaged-apple',stockKey:'apple',policies:['insect','bruise'],detail:'Worm hole and bruise.'},
+  scratchedSpade:{name:'Spade',art:'scratched-repaired-spade',stockKey:'spade',policies:['refurbished','scratch'],detail:'Rivets and blade scratches.'},
+  organicBruise:{name:'Apple',art:'organic-bruised-apple',stockKey:'apple',policies:['organic','bruise'],detail:'Organic seal and bruise.'},
+  tornHeritage:{name:'Seed pack',art:'torn-heritage-seeds',stockKey:'seeds',policies:['torn','heritage'],detail:'Torn corner, variety badge.'},
   carrot:{name:'Carrot',art:'organic-carrot',stockKey:'carrot',policy:'certified-organic',detail:'Organic certification tag.'},
   apple:{name:'Apple',art:'organic-apple',stockKey:'apple',policy:'certified-organic',detail:'Organic certification tag.'},
   heritage:{name:'Seed pack',art:'heritage-seeds',stockKey:'seeds',policy:'heritage-seeds',detail:'Rare tomato variety.'},
@@ -25,11 +36,13 @@ const GOODS={
 };
 function makeShift(id,skill,title,short,rules,rows){
   const visits=rows.map(([person,key,direction,baseCents,lines],i)=>{
-    const good=GOODS[key],policy=rules.find(r=>r.id===good.policy);
-    if(!policy)throw Error('Missing training rule for '+key);
+    const good=GOODS[key],ids=good.policies||[good.policy];
+    const policies=ids.map(id=>rules.find(r=>r.id===id));
+    if(policies.some(p=>!p)||new Set(ids).size!==ids.length)throw Error('Missing or duplicate training rule for '+key);
+    const condition=policies.map(p=>p.label).join(' → ');
     return Object.freeze({id:id+'-'+(i+1),shiftId:id,skill,customer:people[person],
       beats:Object.freeze(lines.map((line,j)=>Object.freeze({line,face:j===1?expression[person]:person}))),
-      item:Object.freeze({...good,direction,baseCents,condition:policy.label,help:'Look for '+policy.label.toLowerCase()+' in the price guide.'})
+      item:Object.freeze({...good,policy:ids[0],...(ids.length>1?{policies:Object.freeze([...ids])}:{}),direction,baseCents,condition,help:ids.length>1?'Apply each condition to the new price.':'Look for '+condition.toLowerCase()+' in the price guide.'})
     });
   });
   return Object.freeze({id,skill,title,short,rules:Object.freeze(rules),visits:Object.freeze(visits),training:true});
@@ -66,6 +79,36 @@ export const TRAINING_SHIFTS=Object.freeze([
   ['rafi','damaged','buy',1350,['I brought an orchard apple.','It has insect damage.','Could you buy it?']],
   ['milo','spade','sell',3600,['I need a sturdy spade.','The refurbished one will do.','What’s the price?']],
   ['rafi','lettuce','buy',760,['This lettuce is less fresh.','The leaves are wilting.','Would you buy it?']]
+ ]),
+ makeShift('5',5,'Successive increases','Two +',pairRules(
+  ['organic','Organic','produce','increase','10'],['local','Local harvest','produce','increase','20'],
+  ['heritage','Heritage','supplies','increase','15'],['handpacked','Hand-packed','supplies','increase','25']),[
+  ['rafi','localApple','buy',500,['From our local orchard!','Organic and local.','Could you buy it?']],
+  ['jun','handSeeds','sell',800,['Those tomato seeds, please.','Heritage, packed by hand.','What do I owe?']],
+  ['milo','localApple','buy',400,['Fresh from our plot.','See the two tags?','Would you buy it?']],
+  ['nia','handSeeds','buy',1600,['I saved these seeds.','Heritage, hand-packed.','Can you take them?']],
+  ['jun','localApple','sell',750,['That local apple, please.','The organic one.','How much?']],
+  ['rafi','handSeeds','sell',2400,['Seeds for our garden.','Hand-packed heritage.','What’s the price?']]
+ ]),
+ makeShift('6',6,'Successive decreases','Two −',pairRules(
+  ['insect','Insect damage','produce','decrease','10'],['bruise','Bruised','produce','decrease','20'],
+  ['refurbished','Refurbished','supplies','decrease','15'],['scratch','Scratched','supplies','decrease','25']),[
+  ['milo','bruisedApple','buy',500,['A windfall apple.','A worm hole and bruise.','For compost?']],
+  ['nia','scratchedSpade','buy',2000,['I repaired this spade.','The blade has scratches.','Would you take it?']],
+  ['rafi','bruisedApple','sell',1000,['For my compost heap.','Bruised and nibbled.','How much?']],
+  ['jun','scratchedSpade','sell',3200,['I need a sturdy spade.','Repaired and scratched.','What do I owe?']],
+  ['rafi','bruisedApple','buy',750,['Another windfall.','Bruised, with a worm hole.','Can you use it?']],
+  ['milo','scratchedSpade','sell',4000,['That old spade will do.','Rivets and scratches.','What’s the price?']]
+ ]),
+ makeShift('7',7,'Mixed successive changes','Mixed ±',pairRules(
+  ['organic','Organic','produce','increase','20'],['bruise','Bruised','produce','decrease','10'],
+  ['torn','Torn packet','supplies','decrease','20'],['heritage','Heritage','supplies','increase','15']),[
+  ['rafi','organicBruise','buy',500,['An organic apple.','A small bruise, though.','Would you buy it?']],
+  ['jun','tornHeritage','sell',1000,['Those heritage seeds.','The packet is torn.','What do I owe?']],
+  ['milo','organicBruise','buy',750,['From our organic plot.','It got a little bruised.','Can you take it?']],
+  ['nia','tornHeritage','buy',2000,['I saved heritage seeds.','The corner tore.','Would you buy them?']],
+  ['jun','organicBruise','sell',400,['That organic apple.','I don’t mind the bruise.','How much?']],
+  ['rafi','tornHeritage','sell',1500,['Seeds for our plot.','Torn heritage packet.','What’s the price?']]
  ])
 ]);
 const PRACTICE=Object.freeze({id:'practice',title:'Practice shift',short:'Practice',training:false,visits:VISITS});
@@ -75,14 +118,19 @@ export function getShift(id='practice'){
   if(!shift)throw new RangeError('Unknown shift: '+String(id));
   return shift;
 }
-export function getVisitPolicy(visit){
-  if(!visit.shiftId)return getPolicy(visit.item.policy);
+export function getVisitPolicies(visit){
+  if(!visit.shiftId)return [getPolicy(visit.item.policy)];
   const shift=getShift(visit.shiftId);
   if(!shift.training||shift.skill!==visit.skill)throw new RangeError('Visit/shift skill mismatch');
-  const policy=shift.rules.find(r=>r.id===visit.item.policy);
-  if(!policy)throw new RangeError('Policy unavailable in this shift');
-  return policy;
+  const ids=visit.item.policies||[visit.item.policy];
+  if(!Array.isArray(ids)||ids.length!==(visit.skill>=5?2:1)||new Set(ids).size!==ids.length)throw new RangeError('Invalid ordered condition list');
+  const policies=ids.map(id=>shift.rules.find(r=>r.id===id));
+  if(policies.some(p=>!p))throw new RangeError('Policy unavailable in this shift');
+  if(new Set(policies.map(p=>p.page)).size!==1)throw new RangeError('Condition pair must share a guide page');
+  return policies;
 }
+// Compatibility for the single-condition practice/tutorial callers.
+export function getVisitPolicy(visit){return getVisitPolicies(visit)[0];}
 export function rulesForShift(id){
   const shift=getShift(id);
   if(!shift.training)return guideRules();

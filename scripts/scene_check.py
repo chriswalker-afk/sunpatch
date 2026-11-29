@@ -364,13 +364,16 @@ try:
         training_answers=[['2.40','7.50','4.80','8.80','10.00','3.30'],
                           ['2.50','18.00','4.20','1.75','27.00','2.80'],
                           ['2.82','9.90','9.40','13.50','16.20','4.05'],
-                          ['5.50','19.80','4.44','11.88','29.70','7.03']]
+                          ['5.50','19.80','4.44','11.88','29.70','7.03'],
+                          ['6.60','11.50','5.28','23.00','9.90','34.50'],
+                          ['3.60','12.75','7.20','20.40','5.40','25.50'],
+                          ['5.40','9.20','8.10','18.40','4.32','13.80']]
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
             page.goto(f"http://127.0.0.1:{server.server_port}/")
-            for skill in [4,1,3,2]:
+            for skill in [7,4,1,6,3,5,2]:
                 open_prop(page,'rent')
-                assert page.locator('.shift-card').count()==5
+                assert page.locator('.shift-card').count()==8
                 assert page.locator('.shift-picker').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
                 assert page.locator('#object-workbench').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
                 assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
@@ -385,12 +388,62 @@ try:
                 assert page.locator('.drawer strong').inner_text()=='0/6'
                 assert page.locator('#price').input_value()==''
                 open_prop(page,'policy')
-                rate=['+20%','−50%','+17.5%','−12%'][skill-1]
+                rate=['+20%','−50%','+17.5%','−12%','+10%','−10%','+20%'][skill-1]
                 assert page.locator('.rule-list').get_by_text(rate,exact=True).is_visible()
+                if skill>=5:
+                    assert page.locator('.successive-guide-note').is_visible()
+                    page.screenshot(path=str(OUT/f"{width}x{height}-successive-{skill}-guide.png"),animations="disabled")
+                    assert page.locator('#object-workbench').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
                 page.locator('.object-close').click()
+                def successive_panel(name):
+                    panel=page.locator('#object-workbench')
+                    assert panel.is_visible()
+                    assert panel.evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1"), (width,height,skill,name,"panel overflow")
+                    assert panel.locator('.object-body,.inspection-label,.coach-note,.working-note,.rule-list').evaluate_all("(ns)=>ns.every(n=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1)"),(width,height,skill,name)
+                    for btn in panel.locator('.coach-actions button').all():
+                        assert btn.bounding_box()['height']>=44
+                    check_dialogue(page,width,height)
+                    page.screenshot(path=str(OUT/f"{width}x{height}-successive-{skill}-{name}.png"),animations="disabled")
                 for j,answer in enumerate(training_answers[skill-1]):
                     check_dialogue(page,width,height)
                     assert page.locator('.drawer strong').inner_text()==str(j)+'/6'
+                    if skill>=5:
+                        assert '→' in page.locator('.item-ticket .condition').inner_text()
+                        assert page.locator('.item-ticket .condition').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
+                        for _ in range(2):
+                            page.locator('.talk-next').click()
+                            check_dialogue(page,width,height)
+                        if j in [0,1]:
+                            open_prop(page,'sprig')
+                            if j==0: page.locator('[data-coach-action=start]').click()
+                            page.locator('[data-coach-action=inspect]').click()
+                            successive_panel('item-'+str(j))
+                            open_prop(page,'policy')
+                            if j==1: page.locator('[data-guide-page=supplies]').click()
+                            assert page.locator('.shop').get_attribute('data-tutorial')=='multiplier'
+                            successive_panel('rules-'+str(j))
+                            open_prop(page,'sprig')
+                            assert page.locator('.coach-formula').count()==(1 if j==0 else 0)
+                            if j==0: assert 'Never add' in page.locator('.coach-message').inner_text()
+                            successive_panel('multipliers-'+str(j))
+                            page.locator('[data-coach-action=calculate]').click()
+                            assert page.locator('.coach-formula').count()==(1 if j==0 else 0)
+                            successive_panel('calculate-'+str(j))
+                            assert page.locator('#price').input_value()==''
+                            page.locator('.object-close').click()
+                        if j==2:
+                            assert page.locator('[data-coach-target=true]').count()==0
+                            open_prop(page,'sprig')
+                            assert page.locator('.coach-formula').count()==0
+                            successive_panel('independent')
+                            page.locator('.object-close').click()
+                        if j==0:
+                            page.locator('#price').fill({5:'6.50',6:'3.50',7:'5.50'}[skill])
+                            page.locator('.confirm').click()
+                            assert page.locator('.shop').get_attribute('data-shift')=='trading'
+                            assert 'Don’t add rates' in page.locator('.successive-correction').inner_text()
+                            assert page.locator('.successive-working p').count()==2
+                            successive_panel('correction')
                     if j==0:
                         page.screenshot(path=str(OUT/f"{width}x{height}-training-{skill}.png"),animations="disabled")
                         if skill==4:
@@ -410,7 +463,7 @@ try:
                     else:
                         page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
                 assert page.locator('#object-workbench').get_attribute('data-kind')=='ledger'
-                assert page.locator('.ledger-page').first.get_by_text('5/6' if skill==4 else '6/6',exact=True).count()>=1
+                assert page.locator('.ledger-page').first.get_by_text('5/6' if skill>=4 else '6/6',exact=True).count()>=1
                 assert page.locator('.drawer strong').inner_text()=='6/6'
                 page.screenshot(path=str(OUT/f"{width}x{height}-training-{skill}-complete.png"),animations="disabled")
                 page.locator('.object-close').click()
@@ -422,7 +475,7 @@ try:
             page.locator('[data-shift-id=practice]').click()
             page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
             assert page.locator('.drawer strong').inner_text()=='$100.00'
-            print(f"PASS four independent training shifts, completion and replay {width}x{height}")
+            print(f"PASS seven independent training shifts, completion and replay {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")

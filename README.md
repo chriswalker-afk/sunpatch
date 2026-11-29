@@ -19,3 +19,6 @@ Click Sprig for an optional walkthrough. The first trade is fully guided; later 
 
 ### PR07: training shifts 1–4
 Click the wall practice notice to choose any of four independently accessible, six-customer percentage shifts, or return to the original practice. Training trades are simulated (no rent, cash or stock constraints), with first-attempt accuracy and completion in the ledger. A selection starts a fresh shift. See [PR07](docs/PR07.md).
+
+### PR08: training shifts 5–7
+Three more independent six-customer shifts teach successive increases, successive decreases and mixed changes. The item ticket lists both conditions in application order; the same local guide rules drive the engine and Sprig. The first visit demonstrates two multipliers without filling the till, later visits fade, and a mistaken total opens two-step feedback. See [PR08](docs/PR08.md).

@@ -42,7 +42,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     next.setAttribute('aria-disabled',String(busy||(!bell&&last&&!outcome)));
     next.dataset.last=String(bell||last);
     next.querySelector('.talk-bell span').textContent=finished||failed?'Replay':settled&&visitIndex===visits.length-1?'Close':settled?'Next':last?'Trade':'Next';
-    const label=finished||failed?'Replay practice shift':settled?(visitIndex===visits.length-1?'Close practice shift':'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
+    const label=finished||failed?(v.shiftId?'Replay training shift':'Replay practice shift'):settled?(visitIndex===visits.length-1?(v.shiftId?'Close training shift':'Close practice shift'):'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
     next.setAttribute('aria-label',label);next.title=label;
   }
   function showVisit({clearDraft=false}={}) {
@@ -165,7 +165,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       const item=trayArt.cloneNode(true);item.style.visibility='';item.classList.add('handoff-art');
       const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent=String.fromCharCode(36);
       // Damaged apple is placed in compost storage, not onto fresh stock.
-      const destination=visit().item.policy==='insect-damage'?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
+      const destination=['insect-damage','insect'].includes(visit().item.policy)?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
       try { await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]); }
       finally { busy=false;updateBeat(); }
     }
