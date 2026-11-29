@@ -406,3 +406,15 @@
   .economy-receipt-heading small{font-size:10px;letter-spacing:0}
   .economy-receipt-heading strong{font-size:13px}
 }
+
+/* The return slip has four known/unknown fields; keep its identity together
+   and its rows within the short wall bay without concealing any information. */
+@media(max-height:650px) and (orientation:landscape){
+  .return-sheet{gap:2px;padding:3px 4px}
+  .return-sheet .document-heading{display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap}
+  .return-sheet .document-heading small{font-size:10px;line-height:1.05}
+  .return-sheet .document-heading strong{font-size:12px;line-height:1.08}
+  .return-sheet .document-lines{gap:0}
+  .return-sheet .document-lines>div{padding-block:1px}
+  .return-sheet .document-lines dd{line-height:1.08}
+}
