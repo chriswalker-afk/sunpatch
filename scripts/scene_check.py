@@ -28,6 +28,7 @@ try:
             page.set_viewport_size({"width":width,"height":height})
             page.locator(".shop").wait_for(state="visible")
             page.evaluate("document.fonts.ready")
+            page.screenshot(path=str(OUT / f"{width}x{height}.png"), animations="disabled")
             assert page.locator("#price").input_value() == "2.50"
             assert page.evaluate("document.documentElement.scrollWidth === innerWidth && document.documentElement.scrollHeight === innerHeight")
             assert page.locator(".rotate").is_hidden()
@@ -44,7 +45,10 @@ try:
                 assert a["x"]+a["width"] <= b["x"]+1, (width,height,a,b)
             for selector in [".speech p",".ticket-price",".condition",".stock-tag",".drawer"]:
                 assert page.locator(selector).evaluate_all("(nodes)=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"), (width,height,selector)
-            page.screenshot(path=str(OUT / f"{width}x{height}.png"), animations="disabled")
+            wall = page.locator(".backwall").bounding_box()
+            for selector in [".brand",".wall-fixtures",".policy",".rent"]:
+                box = page.locator(selector).bounding_box()
+                assert box["y"]+box["height"] <= wall["y"]+wall["height"]+1, (width,height,selector,box,wall)
             print(f"PASS {width}x{height}")
         page.locator("[data-preview=sprig]").focus()
         page.keyboard.press("Enter")
