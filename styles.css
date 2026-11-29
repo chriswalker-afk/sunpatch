@@ -141,3 +141,13 @@
 .magnifier:after{top:76%;height:25%;left:73%;transform:rotate(-43deg)}
 .hanging-tag{transform:none}
 @media(max-height:650px) and (orientation:landscape){.magnifier{margin-bottom:8px;max-width:104px}.magnifier:after{top:77%;height:21%}.ledger-page{line-height:1.13;gap:1px;padding:4px 5px}.ledger-rule{margin:2px 0}.journal .ledger-rule{margin:4px 0}.hanging-tag{gap:2px;padding:4px;line-height:1.14}.object-body .detail-fact{line-height:1.14}}
+
+/* The two price-guide pages must fit a short landscape screen, even when a
+   policy label wraps with a different system font. Keep 44px tab/close targets. */
+@media(max-height:440px) and (orientation:landscape){
+.object-workbench[data-kind=guide]{padding:4px;gap:1px;margin-block:3px;max-height:calc(100% - 6px)}
+[data-kind=guide] .object-head{padding-bottom:0;border-bottom:0}
+[data-kind=guide] .guide-page{gap:0}
+[data-kind=guide] .guide-tabs{border-bottom-width:1px}
+[data-kind=guide] .rule-list>div{min-height:22px;padding:1px 0}
+}
