@@ -40,3 +40,11 @@ test('feedback follows real outcomes and guidance never blocks independent play'
  s=evt(s,'failed');assert.equal(tutorialView(s,milo,'failed').target,null);
  s=evt(s,'complete');assert.equal(s.step,'finished');
 });
+
+test('pausing the very first visit clears the invitation highlight and can restart',()=>{
+ let s=evt(createTutorial(),'start');s=evt(s,'pause');
+ assert.equal(tutorialView(s,milo).target,null);assert.equal(s.enabled,false);
+ s=evt(s,'start');assert.equal(tutorialView(s,milo).target,'item');
+ s=evt(s,'inspect');s=evt(s,'guide',{page:'produce'});
+ s=evt(s,'equals',{display:'2.5',approx:false});assert.equal(s.step,'till');
+});

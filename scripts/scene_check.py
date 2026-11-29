@@ -297,6 +297,10 @@ try:
             open_prop(page,'sprig')
             guide_shot('offer')
             page.locator('[data-coach-action=start]').click()
+            page.locator('[data-coach-action=pause]').click()
+            assert page.locator('[data-coach-target=true]').count()==0
+            open_prop(page,'sprig')
+            page.locator('[data-coach-action=start]').click()
             assert page.locator('.shop').get_attribute('data-tutorial')=='inspect'
             guide_shot('inspect-prompt')
             page.locator('[data-coach-action=inspect]').click()
@@ -315,6 +319,7 @@ try:
             page.keyboard.press('Enter')
             assert page.locator('.shop').get_attribute('data-tutorial')=='calculator'
             assert 'Not quite' in page.locator('.coach-message').inner_text()
+            guide_shot('calculator-retry')
             page.keyboard.press('Delete')
             page.keyboard.type('5*0.5')
             page.keyboard.press('Enter')
@@ -322,6 +327,12 @@ try:
             assert page.locator('#price').input_value()==''
             guide_shot('till')
             page.locator('[data-coach-action=focus-till]').click()
+            page.locator('#price').fill('2.00')
+            page.locator('#price').press('Enter')
+            assert page.locator('.shop').get_attribute('data-tutorial')=='correct'
+            assert page.locator('#object-workbench').get_attribute('data-kind')=='working'
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            guide_shot('correction')
             page.locator('#price').fill('2.50')
             page.locator('#price').press('Enter')
             assert page.locator('.drawer strong').inner_text()=='$97.50'

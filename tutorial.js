@@ -5,12 +5,12 @@ import {solveProblem,parseMoneyInput,formatMoney} from './percentage-engine.js';
 // A small pure tutorial state machine. It observes gameplay; it cannot settle
 // a trade, edit a price, or require the learner to follow a particular method.
 export function createTutorial(index=0,enabled=false){
-  return {enabled,level:Math.min(index,3),step:enabled&&index<2?'inspect':'offer',full:false,attempted:false};
+  return {enabled,level:Math.min(index,3),step:enabled&&index<2?'inspect':'offer',full:false,attempted:false,paused:false};
 }
 export function tutorialEvent(state,event,visit){
   if(event.type==='visit')return createTutorial(event.index,state.enabled);
   if(event.type==='replay')return createTutorial();
-  if(event.type==='start')return {...state,enabled:true,step:'inspect',full:state.level>=2,attempted:false};
+  if(event.type==='start')return {...state,enabled:true,step:'inspect',full:state.level>=2,attempted:false,paused:false};
   if(event.type==='pause')return {...state,enabled:false,step:'offer',full:false,attempted:false};
   if(event.type==='settled')return {...state,step:state.enabled?'success':'offer'};
   if(event.type==='failed'||event.type==='complete')return {...state,step:'finished'};
@@ -20,10 +20,10 @@ export function tutorialEvent(state,event,visit){
   if(state.step==='inspect'&&event.type==='inspect')return {...state,step:'guide'};
   if(state.step==='guide'&&event.type==='guide'&&event.page===policy.page)return {...state,step:'multiplier'};
   if(state.step==='multiplier'&&event.type==='calculate')return {...state,step:'calculator',attempted:false};
-  if(state.step==='calculator'&&event.type==='equals'){
+  if(['multiplier','calculator'].includes(state.step)&&event.type==='equals'){
     const parsed=parseMoneyInput(event.display);
     if(!event.error&&!event.approx&&parsed.ok&&parsed.cents===solveProblem(problemForVisit(visit)).answerCents)return {...state,step:'till',attempted:false};
-    return {...state,attempted:true};
+    return {...state,step:'calculator',attempted:true};
   }
   // Mental or written calculation is equally valid.
   if(['multiplier','calculator'].includes(state.step)&&event.type==='mental')return {...state,step:'till'};
@@ -33,7 +33,6 @@ export function tutorialView(state,visit,phase='trading'){
   const item=visit.item, policy=getPolicy(item.policy), p=policy.percent;
   const guided=state.level===0||state.full;
   const solution=solveProblem(problemForVisit(visit));
-  const factor=solution.steps.find(x=>x.kind==='multiplier').result;
   // Current visit fixtures have finite decimal multipliers. Extract the exact
   // text from the engine rather than reproducing the percentage formula.
   const multiplier=solution.steps.find(x=>x.kind==='multiplier').equation.split('multiplier = ')[1];
@@ -45,7 +44,7 @@ export function tutorialView(state,visit,phase='trading'){
   if(phase==='settled'||state.step==='success')return view(state.enabled?'bell':null,'Ring bell','Trade done! Ring the bell.',null,null);
   if(state.step==='offer'){
     const intro=state.level===0?'Hi! I’m Sprig. Want a guided first trade?':state.level===1?'Try this one. I can guide you again.':state.level===2?'Spot the repair. Which rule fits?':'Try this trade on your own.';
-    return view(state.level===0?'sprig':null,'Ask Sprig',intro,'start','Guide me');
+    return view(state.level===0&&!state.paused?'sprig':null,'Ask Sprig',intro,'start','Guide me');
   }
   if(state.step==='inspect')return view('item','Inspect','Look at the '+item.name.toLowerCase()+'. Tap the tray.','inspect','Inspect');
   if(state.step==='guide')return view('policy','Price guide',guided?'Find “'+item.condition+'” in the guide.':'Which guide rule matches?', 'guide','Open guide');
