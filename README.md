@@ -2,6 +2,9 @@
 
 A single-screen solarpunk shopkeeping game for learning percentages. Serve a living community, inspect goods, calculate fair prices and keep the shop thriving.
 
+## Development workflow
+Start with [current development status](DEVELOPMENT_STATUS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md). The latest checkpoint on the active PR records exact-revision evidence and the next bounded action. See [agent instructions](AGENTS.md) for the repository workflow.
+
 ## Design baseline
 - [Game specification](docs/GAME_DESIGN.md)
 - [Visual design contract](docs/VISUAL_CONTRACT.md)
