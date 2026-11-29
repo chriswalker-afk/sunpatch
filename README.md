@@ -22,3 +22,6 @@ Click the wall practice notice to choose any of four independently accessible, s
 
 ### PR08: training shifts 5–7
 Three more independent six-customer shifts teach successive increases, successive decreases and mixed changes. The item ticket lists both conditions in application order; the same local guide rules drive the engine and Sprig. The first visit demonstrates two multipliers without filling the till, later visits fade, and a mistaken total opens two-step feedback. See [PR08](docs/PR08.md).
+
+### PR09: training shifts 8–12
+Five new independent six-visit shifts complete the percentage curriculum. Missing-amount invoices and reverse-percentage receipts show only the known amount and rate; record-only requests have their own till and ledger labels. The existing notice turns between two pages. Mixed orders do not announce their technique. See [PR09](docs/PR09.md).
