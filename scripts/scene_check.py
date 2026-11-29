@@ -37,6 +37,12 @@ try:
                 box = el.bounding_box()
                 assert box and box["width"] > 10 and box["height"] > 10, (width,height,selector,box)
                 assert box["x"] >= -1 and box["y"] >= -1 and box["x"]+box["width"] <= width+1 and box["y"]+box["height"] <= height+1, (width,height,selector,box)
+            tray = page.locator(".tray").bounding_box()
+            art = page.locator(".tray .art").bounding_box()
+            assert art["y"] >= tray["y"]-1 and art["y"]+art["height"] <= tray["y"]+tray["height"]+1, (width,height,art,tray)
+            counter = page.locator(".counter").bounding_box()
+            till = page.locator(".register").bounding_box()
+            assert till["y"] >= counter["y"]-1, (width,height,till,counter)
             assert page.locator("#price").bounding_box()["height"] >= 44
             assert page.locator(".confirm").bounding_box()["height"] >= 44
             # Core counter modules may touch, but must never cover each other.
@@ -63,6 +69,18 @@ try:
         assert page.locator(".shop").is_hidden()
         page.screenshot(path=str(OUT / "portrait-rotate.png"))
         assert not errors, errors
+        touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+        touch.goto(f"http://127.0.0.1:{server.server_port}/")
+        touch.locator("[data-preview=sprig]").tap()
+        assert touch.locator("[data-preview=sprig]").get_attribute("data-active") == "true"
+        touch.locator("[data-preview=ledger]").tap()
+        assert touch.locator("[data-active=true]").count() == 1
+        assert touch.locator("[data-preview=ledger]").get_attribute("data-active") == "true"
+        touch.locator("#price").tap()
+        assert touch.locator("[data-active=true]").count() == 0
+        touch.locator("#price").fill("2.50")
+        assert touch.locator("#price").input_value() == "2.50"
+        print("PASS touch preview and price input")
         browser.close()
 finally:
     server.shutdown()

@@ -5,3 +5,8 @@
 @media(orientation:portrait),(max-width:660px),(max-height:340px){.shop{display:none}.rotate{height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#e3dbb7,#75916e);color:#304c38}.rotate span{font-size:52px;color:#4e7450}.rotate h2{font:700 27px Georgia,serif;margin:10px 0}.rotate p{max-width:340px;line-height:1.45;font-size:17px}}
 @media(prefers-reduced-motion:no-preference){.window-vine{animation:breathe 9s ease-in-out infinite alternate;transform-origin:top center}@keyframes breathe{from{transform:rotate(-.35deg)}to{transform:rotate(.35deg)}}}.prop:focus-visible{z-index:15}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 @media(max-height:440px) and (orientation:landscape){.left-wall{padding:3px 6px;gap:2px;justify-content:space-between}.brand{padding:1px 0}.brand small{display:block}.clock-face{width:37px}.clock{min-height:44px}.wall-fixtures{flex-shrink:0}.policy-paper{padding:6px 4px 3px}.rent-paper{padding:3px 5px}.rent{min-height:40px}.policy{min-height:40px}.stock-tag{font-size:10px;padding:1px 2px}.stock-item .art{width:90%}}
+
+/* Final screenshot review: keep the apple within its tray at short heights. */
+.tray .art{position:absolute;inset:2% 7%;width:86%;height:96%;max-width:none;overflow:hidden}
+@media(min-width:1600px) and (min-height:750px){.speech{width:min(38%,380px)}}
+@media(max-height:440px) and (orientation:landscape){.register{gap:3px}.drawer{padding:4px 4px 9px}.receipt{padding-block:3px}.register-display{padding:2px}}
