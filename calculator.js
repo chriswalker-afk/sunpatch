@@ -54,7 +54,7 @@ export function createCalculator(){
   }
   return {press,reset,snapshot};
 }
-export function mountCalculator(root){
+export function mountCalculator(root,{onPress=()=>{}}={}){
   const calc=createCalculator(), screen=root.querySelector('.calc-screen'), approx=root.querySelector('.calc-approx');
   const keys=[...root.querySelectorAll('[data-calc]')];
   function render(s){
@@ -64,7 +64,7 @@ export function mountCalculator(root){
     root.dataset.error=String(!!s.error);
     for(const key of keys)key.classList.toggle('pending',key.dataset.calc===s.operator);
   }
-  function press(key){render(calc.press(key));}
+  function press(key){const result=calc.press(key);render(result);onPress(key,result);}
   for(const key of keys)key.addEventListener('click',()=>press(key.dataset.calc));
   root.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
