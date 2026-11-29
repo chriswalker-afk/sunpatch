@@ -58,7 +58,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       inspection.setAttribute('aria-label','Inspect '+doc.heading+', '+i.name+', '+doc.condition+', '+doc.givenLabel+' '+doc.givenValue+', rate '+doc.rate+', find '+doc.targetLabel+(doc.record?', no payment':''));
     }else{
       delete shop.dataset.document;
-      inspection.setAttribute('aria-label','Inspect '+i.name+', '+i.condition+', base '+(i.direction==='buy'?'purchase':'retail')+' value '+dollars(i.baseCents));
+      inspection.setAttribute('aria-label','Inspect '+i.name+', '+i.condition+', base '+(i.direction==='buy'?'purchase':i.direction==='return'?'receipt paid':'retail')+' value '+dollars(i.baseCents));
     }
     shop.querySelector('#item-name').textContent=i.name;
     shop.querySelector('#item-direction').textContent='· '+(doc?doc.kind:i.direction);

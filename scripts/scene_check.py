@@ -689,6 +689,124 @@ try:
             page.wait_for_function("!document.querySelector('.confirm').disabled")
             assert count_stock('compost-only')=='×0' and count_stock('seeds')=='×5'
             print(f"PASS inventory separation, lot inspection, live quantities, duplicate protection and replay {width}x{height}")
+        # Economy acceptance: the same two deterministic paths at every viewport.
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.wait_for_function("!document.querySelector('.confirm').disabled")
+            def eco_shot(name):
+                assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
+                for selector in ['.drawer','.item-ticket','.object-workbench:not([hidden])','.object-workbench:not([hidden]) .object-body','.object-workbench:not([hidden]) .account-line','.object-workbench:not([hidden]) .document-sheet']:
+                    assert page.locator(selector).evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"),(width,height,name,selector)
+                panel=page.locator('#object-workbench')
+                if panel.is_visible():
+                    box=panel.bounding_box()
+                    assert box['y']+box['height']<=page.locator('.backwall').bounding_box()['height']+1,(width,height,name)
+                    for selector in ['.window','.calculator','.register','.inspection','.shelves']:
+                        b=page.locator(selector).bounding_box()
+                        assert not (min(box['x']+box['width'],b['x']+b['width'])-max(box['x'],b['x'])>1 and min(box['y']+box['height'],b['y']+b['height'])-max(box['y'],b['y'])>1),(width,height,name,selector)
+                page.screenshot(path=str(OUT/f"{width}x{height}-economy-{name}.png"),animations="disabled")
+            def eco_choose(id):
+                open_prop(page,'rent')
+                if page.locator('[data-shift-menu]').count():
+                    page.locator('[data-shift-menu]').click()
+                if page.locator('[data-economy-menu]').count()==0:
+                    page.locator('.shift-page-turn').click()
+                eco_shot('selector')
+                page.locator('[data-economy-menu]').click()
+                eco_shot('menu')
+                page.locator('[data-shift-id="'+id+'"]').click()
+                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            def eco_trade(amount):
+                page.locator('#price').fill(amount)
+                page.locator('#price').press('Enter')
+                assert page.locator('.shop').get_attribute('data-shift')=='settled'
+                assert page.locator('.confirm').is_disabled()
+            def eco_next():
+                page.locator('.talk-next').click()
+                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            def eco_close():
+                page.locator('.object-close').click()
+            def account(key):
+                return page.locator('[data-account='+key+'] b').inner_text()
+            eco_choose('economy')
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            open_prop(page,'rent')
+            assert page.locator('[data-rent-status=open]').is_visible()
+            eco_shot('rent-due')
+            eco_close()
+            eco_trade('2.50')
+            assert page.locator('[data-preview=stock-compost-only] b').inner_text()=='×1'
+            eco_next()
+            eco_shot('tax-sale')
+            eco_trade('66.00')
+            assert page.locator('.drawer strong').inner_text()=='$157.50'
+            assert page.locator('[data-preview=stock-spade] b').inner_text()=='×0'
+            open_prop(page,'ledger')
+            assert account('cash')=='$163.50' and account('tax')=='$6.00' and account('cogs')=='$36.00'
+            eco_shot('tax-ledger')
+            page.locator('.shift-page-turn').click()
+            assert account('receipt-tax')=='$6.00'
+            eco_shot('sale-receipt')
+            eco_close()
+            eco_next()
+            open_prop(page,'item')
+            assert page.locator('.document-target dd').inner_text()=='?'
+            assert page.get_by_text('$66.00',exact=True).count()>=1
+            assert page.locator('#price').input_value()==''
+            eco_shot('return-receipt')
+            eco_close()
+            page.locator('#price').fill('30.00')
+            page.locator('.confirm').click()
+            assert page.locator('.drawer strong').inner_text()=='$157.50'
+            assert page.locator('[data-preview=stock-spade] b').inner_text()=='×0'
+            eco_close()
+            eco_trade('33.00')
+            assert page.locator('#receipt-status').inner_text()=='REFUNDED'
+            assert page.locator('[data-preview=stock-spade] b').inner_text()=='×1'
+            assert page.locator('.drawer strong').inner_text()=='$127.50'
+            page.locator('#price').press('Enter')
+            assert page.locator('.drawer strong').inner_text()=='$127.50'
+            open_prop(page,'ledger')
+            assert account('tax')=='$3.00' and account('cogs')=='$18.00'
+            page.locator('.shift-page-turn').click()
+            assert account('receipt-amount')=='−$33.00'
+            eco_shot('refund-ledger')
+            eco_close()
+            eco_next()
+            eco_trade('66.00')
+            eco_next()
+            eco_trade('18.00')
+            eco_next()
+            assert page.locator('.drawer strong').inner_text()=='$169.50'
+            eco_trade('20.00')
+            assert page.locator('#receipt-status').inner_text()=='RECORDED'
+            assert page.locator('.drawer strong').inner_text()=='$169.50'
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
+            assert page.locator('#receipt-status').inner_text()=='RENT PAID'
+            assert account('cash')=='$153.50' and account('available')=='$144.50'
+            assert account('tax')=='$9.00' and account('inventory')=='$151.30'
+            assert account('revenue')=='$90.00' and account('cogs')=='$50.00'
+            assert account('profit')=='$15.00' and account('rent')=='$25.00'
+            eco_shot('closing-ledger')
+            eco_close()
+            open_prop(page,'rent')
+            assert page.locator('[data-rent-status=closed]').is_visible()
+            eco_shot('rent-paid')
+            eco_close()
+            eco_choose('economy-tight')
+            eco_trade('90.00')
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.shop').dataset.shift==='failed'")
+            assert page.locator('.drawer strong').inner_text()=='$10.00'
+            assert page.locator('[data-rent-status=failed]').is_visible()
+            assert page.locator('#receipt-status').inner_text()=='RENT UNPAID'
+            eco_shot('rent-failed')
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            print(f"PASS economy sale, refund, record, rent, financial failure and replay {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
@@ -777,6 +895,18 @@ try:
         touch.locator('#price').fill('40.00')
         touch.locator('.confirm').tap()
         assert touch.locator('#receipt-status').inner_text()=='RECORDED'
+        touch.locator('[data-preview=rent]').tap()
+        touch.locator('[data-economy-menu]').tap()
+        touch.locator('[data-shift-id=economy-tight]').tap()
+        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+        touch.locator('[data-preview=rent]').tap()
+        assert touch.locator('[data-rent-status=open]').is_visible()
+        touch.locator('.object-close').tap()
+        touch.locator('#price').fill('90.00')
+        touch.locator('.confirm').tap()
+        touch.locator('.talk-next').tap()
+        touch.wait_for_function("document.querySelector('.shop').dataset.shift==='failed'")
+        assert touch.locator('[data-rent-status=failed]').is_visible()
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         # Trust failure ends play; replay resets the entire shift.
         page.goto(f"http://127.0.0.1:{server.server_port}/")

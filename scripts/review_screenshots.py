@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith("inventory-") else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -46,3 +46,5 @@ for n in range(8,12):
 emit("mixed",["12-"+s for s in ("document-2","document-3","document-4","document-5","independent-0","independent-2","correction")],crop,thumbw=450)
 
 emit("inventory",["inventory-"+n for n in ("seeds-standard","seeds-heritage","compost-only","fresh-apples","seeds-after-sale","sold-out","spade-new","spade-repaired","carrot-fresh","carrot-organic")],thumbw=610)
+
+emit("economy",["economy-"+n for n in ("selector","menu","rent-due","tax-sale","tax-ledger","sale-receipt","return-receipt","refund-ledger","closing-ledger","rent-paid","rent-failed")],thumbw=610)
