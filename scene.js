@@ -1,4 +1,6 @@
-// PR02: one non-modal, in-scene object at a time. No trading or arithmetic.
+import {mountCustomers} from './customers.js';
+import {VISITS,dollars} from './visits.js';
+// PR03: one non-modal object at a time; customer visits drive the inspection details.
 const shop = document.querySelector('.shop');
 const wall = document.querySelector('.backwall');
 const workbench = document.querySelector('#object-workbench');
@@ -10,6 +12,7 @@ const byId = new Map(triggers.map(trigger => [trigger.dataset.preview, trigger])
 let active = null;
 let guidePage = 'produce';
 let motion = 'system';
+let currentVisit = VISITS[0];
 
 // Sample catalogue only. PR10 replaces this with inventory lots.
 const catalogue = {
@@ -43,8 +46,11 @@ function describe(id) {
   switch (id) {
     case 'policy': return {kind:'guide',title:'Price guide',html:rulePage()};
     case 'ledger': return {kind:'ledger',title:'Shop ledger',html:'<div class="ledger-spread"><div class="ledger-page"><small>DAY 1</small><strong>Cash</strong><b>$100.00</b><span class="ledger-rule"></span><strong>Rent due</strong><b>$25.00</b></div><div class="ledger-page journal"><small>TRANSACTIONS</small><p>No entries yet.</p><span class="ledger-rule"></span><span class="ledger-rule"></span><span class="ledger-rule"></span></div></div>'};
-    case 'apple': return {kind:'inspect',title:'Closer look',html:'<div class="inspection-detail"><div class="magnifier">'+art('damaged-apple')+'</div><div class="inspection-label">'+fact('Apple · buy','$5.00 base')+'<strong>Insect damage</strong><p>For compost or processing only.</p></div></div>'};
-    case 'sprig': return {kind:'sprig',title:'Sprig',html:'<div class="sprig-detail">'+art('sprig')+'<div class="sprig-balloon"><p>Look closely at the apple, then check the price guide.</p><span class="sprig-spark" aria-hidden="true">✦</span></div></div>'};
+    case 'item': {
+      const i=currentVisit.item;
+      return {kind:'inspect',title:'Closer look',html:'<div class="inspection-detail"><div class="magnifier">'+art(i.art)+'</div><div class="inspection-label">'+fact(i.name+' · '+i.direction,dollars(i.baseCents)+' base')+'<strong>'+i.condition+'</strong><p>'+i.detail+'</p></div></div>'};
+    }
+    case 'sprig': return {kind:'sprig',title:'Sprig',html:'<div class="sprig-detail">'+art('sprig')+'<div class="sprig-balloon"><p>'+currentVisit.item.help+'</p><span class="sprig-spark" aria-hidden="true">✦</span></div></div>'};
     case 'trust': return {kind:'trust',title:'Community plant',html:'<div class="plant-detail">'+art('potplant')+'<div class="plant-note">'+fact('Community trust','80%')+'<strong>Healthy</strong><p>A gift from the neighbourhood.</p></div></div>'};
     case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
     case 'rent': return {kind:'rent',title:'Rent notice',html:paper('Due at closing','$25.00','Set aside cash for closing.')};
@@ -107,9 +113,11 @@ body.addEventListener('click', event => {
 document.addEventListener('click', event => {
   // A tab/settings action can re-render its DOM before the event reaches document.
   // Use the original propagation path rather than the now-detached target.
-  if (!active || event.composedPath().some(node => node instanceof Element && node.matches('#object-workbench,[data-preview],[data-core="calculator"],[data-core="register"],[data-core="inspection"]'))) return;
+  if (!active || event.composedPath().some(node => node instanceof Element && node.matches('#object-workbench,[data-preview],[data-core="calculator"],[data-core="register"],[data-core="inspection"],.talk-key'))) return;
   closeObject();
 });
 document.addEventListener('keydown', event => {
   if (event.key==='Escape' && active) { event.preventDefault(); closeObject(); }
 });
+
+mountCustomers(shop,{onVisitChange(visit){currentVisit=visit;if(active==='item'||active==='sprig')render();}});

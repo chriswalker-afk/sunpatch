@@ -163,3 +163,38 @@
 .plant-note{gap:3px}
 .radio-settings{gap:2px}
 }
+
+/* PR03: short customer dialogue inside the speech balloon; no global controls. */
+.talk-footer{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:5px;min-width:0}
+.talk-speaker{min-width:0;display:flex;flex-direction:column;gap:1px;color:#6c5138}
+.talk-speaker strong{font:700 clamp(15px,1.25vw,20px)/1.1 Georgia,serif}
+.speech .talk-speaker small{font-size:clamp(10px,.85vw,13px);margin:0;line-height:1.15}
+.talk-controls{display:flex;flex:0 0 auto;align-items:center;gap:3px}
+.talk-key{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #b59666;border-bottom-width:3px;border-radius:8px;background:linear-gradient(#f2dfae,#d9bd87);color:#57432e;font:700 32px/1 Georgia,serif;cursor:pointer;touch-action:manipulation}
+.talk-key:focus-visible{outline:3px solid #365b40;outline-offset:1px}
+.talk-key:hover:not([aria-disabled=true]){background:#f9e9b9}
+.talk-key[aria-disabled=true]{opacity:.45;cursor:default}
+.talk-bell{display:none;flex-direction:column;align-items:center;gap:0;font:700 11px/1 system-ui,sans-serif}
+.talk-bell svg{width:21px;height:21px}
+.talk-next[data-last=true]{background:linear-gradient(#b2c48a,#799a69);border-color:#5e784e;color:#304b34}
+.talk-next[data-last=true] .talk-arrow{display:none}
+.talk-next[data-last=true] .talk-bell{display:flex}
+.customer{transform-origin:50% 95%;will-change:transform}
+#handoff-layer{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}
+#handoff-layer .handoff-art{position:absolute;overflow:visible;filter:drop-shadow(2px 4px 3px #573b2e55)}
+.item-ticket .ticket-name{overflow-wrap:anywhere}
+@media(min-height:651px){.backwall[data-expanded] .speech{min-width:0}}
+@media(max-width:1100px), (max-height:650px){
+.speech .talk-speaker small{display:none}
+.talk-speaker strong{font-size:15px}
+.talk-footer{gap:3px;margin-top:3px}
+.talk-controls{gap:2px}
+}
+@media(max-height:440px) and (orientation:landscape){
+.speech,.backwall[data-expanded] .speech{top:6%;padding:6px}
+.speech .talk-footer{flex-wrap:wrap;gap:2px}
+.speech .talk-speaker{flex:0 0 auto}
+.speech .talk-controls{margin-left:auto}
+.speech p,.backwall[data-expanded] .speech p{font-size:16px;line-height:1.18}
+}
+@media(prefers-reduced-motion:reduce){.customer{will-change:auto}}
