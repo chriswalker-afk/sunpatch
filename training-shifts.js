@@ -47,6 +47,36 @@ function makeShift(id,skill,title,short,rules,rows){
   });
   return Object.freeze({id,skill,title,short,rules:Object.freeze(rules),visits:Object.freeze(visits),training:true});
 }
+// Inverse fixtures carry only the amount printed on the document.
+// No original price or solved answer is stored.
+const DOC_GOODS={
+  organicBox:{name:'Produce box',stockKey:'apple',policy:'organic',detail:'Organic produce order.'},
+  heritageOrder:{name:'Seed order',stockKey:'seeds',policy:'heritage',detail:'Heritage seed order.'},
+  bruisedBox:{name:'Produce box',stockKey:'apple',policy:'bruise',detail:'Bruised produce for processing.'},
+  spadeOrder:{name:'Spade order',stockKey:'spade',policy:'refurbished-equipment',detail:'Refurbished garden tools.'}
+};
+const organicRule=rule('organic','Organic','produce','increase','20');
+const heritageRule=rule('heritage','Heritage','supplies','increase','25');
+const bruiseRule=rule('bruise','Bruised','produce','decrease','20');
+const spadeRule=rule('refurbished-equipment','Refurbished equipment','supplies','decrease','15');
+export function effectiveSkill(visit){return visit.skill===12?visit.underlyingSkill:visit.skill;}
+function makeAdvancedShift(id,skill,title,short,rules,rows){
+  const visits=rows.map(([person,key,direction,knownCents,lines,underlying],index)=>{
+    const k=skill===12?underlying:skill;
+    const inverse=k>=8,good=(inverse?DOC_GOODS:GOODS)[key];
+    const ids=good.policies||[good.policy],policies=ids.map(p=>rules.find(r=>r.id===p));
+    if(policies.some(p=>!p))throw Error('Missing rule for '+key);
+    const condition=policies.map(p=>p.label).join(' → ');
+    const item={...good,policy:ids[0],direction,condition,help:'Read the clues before choosing a calculation.'};
+    if(ids.length>1)item.policies=Object.freeze([...ids]);
+    if(inverse){
+      item.art=k<=9?'training-invoice':'training-receipt';
+      item.document=Object.freeze(k<=9?{changeCents:knownCents}:{finalCents:knownCents});
+    }else item.baseCents=knownCents;
+    return Object.freeze({id:id+'-'+(index+1),shiftId:id,skill,...(skill===12?{underlyingSkill:k}:{}),customer:people[person],beats:Object.freeze(lines.map((line,j)=>Object.freeze({line,face:j===1?expression[person]:person}))),item:Object.freeze(item)});
+  });
+  return Object.freeze({id,skill,title,short,rules:Object.freeze([...rules]),visits:Object.freeze(visits),training:true});
+}
 export const TRAINING_SHIFTS=Object.freeze([
  makeShift('1',1,'Simple increases','Simple +',increase('20','25','10'),[
   ['rafi','carrot','buy',200,['Fresh from my plot!','It has the organic tag.','Could you buy this carrot?']],
@@ -109,6 +139,46 @@ export const TRAINING_SHIFTS=Object.freeze([
   ['nia','tornHeritage','buy',2000,['I saved heritage seeds.','The corner tore.','Would you buy them?']],
   ['jun','organicBruise','sell',400,['That organic apple.','I don’t mind the bruise.','How much?']],
   ['rafi','tornHeritage','sell',1500,['Seeds for our plot.','Torn heritage packet.','What’s the price?']]
+ ]),
+ makeAdvancedShift('8',8,'Find final from a premium','Premium ?', [organicRule,heritageRule],[
+  ['rafi','organicBox','buy',600,['Our organic harvest.','The invoice lists the premium.','What’s the total due?']],
+  ['jun','heritageOrder','sell',700,['A seed order for the greenhouse.','The premium is on the invoice.','How much do I pay?']],
+  ['milo','organicBox','buy',440,['I brought a produce box.','The original price got rubbed off.','Can you total the invoice?']],
+  ['nia','heritageOrder','buy',950,['Seeds from our workshop garden.','I noted the heritage premium.','Could you settle the invoice?']],
+  ['jun','organicBox','sell',360,['A produce box, please.','Here’s the order slip.','What do I owe?']],
+  ['rafi','heritageOrder','sell',1200,['Seeds for our allotment.','Only the premium is written down.','Could you find the total?']]
+ ]),
+ makeAdvancedShift('9',9,'Find final from a discount','Discount ?', [bruiseRule,spadeRule],[
+  ['milo','bruisedBox','buy',800,['A box for processing.','I marked the discount on this slip.','What’s the total due?']],
+  ['nia','spadeOrder','buy',600,['Tools from the repair workshop.','The discount is on the invoice.','Could you settle it?']],
+  ['rafi','bruisedBox','sell',550,['Produce for the compost project.','The original price is missing.','What do I pay?']],
+  ['jun','spadeOrder','sell',900,['Tools for the greenhouse.','Here’s the discounted order.','How much do I owe?']],
+  ['rafi','bruisedBox','buy',320,['A little bruised, for processing.','The slip has the discount.','Would you total it?']],
+  ['milo','spadeOrder','sell',450,['I ordered the repaired tools.','Only the discount is written here.','Could you find the total?']]
+ ]),
+ makeAdvancedShift('10',10,'Original before an increase','Original +', [organicRule,heritageRule],[
+  ['rafi','organicBox','record',3600,['I found an old receipt.','Our organic premium is listed.','Record the original price?']],
+  ['jun','heritageOrder','record',4375,['The seed order receipt.','I’m updating our records.','What was the original price?']],
+  ['milo','organicBox','record',2640,['A receipt for the harvest.','The total includes our premium.','Could you restore the base price?']],
+  ['nia','heritageOrder','record',4750,['The workshop is filing receipts.','This one has a missing price.','Record the original, please.']],
+  ['jun','organicBox','record',2160,['Our greenhouse accounts.','The organic price is here.','What was it before the premium?']],
+  ['rafi','heritageOrder','record',6250,['A receipt from last week.','I need the unadjusted price.','Can you record it?']]
+ ]),
+ makeAdvancedShift('11',11,'Original before a decrease','Original −', [bruiseRule,spadeRule],[
+  ['milo','bruisedBox','record',3200,['An old receipt for processing.','The discount is on the receipt.','What was the original price?']],
+  ['nia','spadeOrder','record',4590,['The repair workshop accounts.','This receipt shows what was paid.','Record the original price?']],
+  ['rafi','bruisedBox','record',2200,['I’m sorting our receipts.','The discounted total is intact.','Can you restore the base price?']],
+  ['jun','spadeOrder','record',5100,['A receipt for our garden tools.','The original price is missing.','Could you record it?']],
+  ['rafi','bruisedBox','record',1280,['Our project’s receipt.','Only the reduced price survived.','What was it before the discount?']],
+  ['milo','spadeOrder','record',2550,['I’m tidying the accounts.','Here’s the old tool receipt.','Record the original, please.']]
+ ]),
+ makeAdvancedShift('12',12,'Mixed community orders','Mixed', [organicRule,heritageRule,bruiseRule,rule('refurbished-equipment','Refurbished equipment','supplies','decrease','17.5')],[
+  ['nia','spade','buy',2400,['I repaired this spade.','See the metal sleeve?','Would you buy it?'],4],
+  ['rafi','organicBruise','buy',1250,['An organic apple.','A small bruise, though.','Would you buy it?'],7],
+  ['jun','heritageOrder','sell',700,['Seeds for the greenhouse.','The invoice has the premium.','What’s the total due?'],8],
+  ['milo','bruisedBox','buy',540,['A produce box for processing.','Only the discount is on the slip.','Could you settle it?'],9],
+  ['rafi','organicBox','record',3960,['Our allotment accounts.','This receipt includes the premium.','Record the original price?'],10],
+  ['nia','spadeOrder','record',3465,['A receipt for repaired tools.','The original price is missing.','Could you record it?'],11]
  ])
 ]);
 const PRACTICE=Object.freeze({id:'practice',title:'Practice shift',short:'Practice',training:false,visits:VISITS});
@@ -123,7 +193,9 @@ export function getVisitPolicies(visit){
   const shift=getShift(visit.shiftId);
   if(!shift.training||shift.skill!==visit.skill)throw new RangeError('Visit/shift skill mismatch');
   const ids=visit.item.policies||[visit.item.policy];
-  if(!Array.isArray(ids)||ids.length!==(visit.skill>=5?2:1)||new Set(ids).size!==ids.length)throw new RangeError('Invalid ordered condition list');
+  const skill=effectiveSkill(visit);
+  if(!Number.isInteger(skill)||skill<1||skill>11)throw new RangeError('Invalid underlying skill');
+  if(!Array.isArray(ids)||ids.length!==(skill>=5&&skill<=7?2:1)||new Set(ids).size!==ids.length)throw new RangeError('Invalid ordered condition list');
   const policies=ids.map(id=>shift.rules.find(r=>r.id===id));
   if(policies.some(p=>!p))throw new RangeError('Policy unavailable in this shift');
   if(new Set(policies.map(p=>p.page)).size!==1)throw new RangeError('Condition pair must share a guide page');

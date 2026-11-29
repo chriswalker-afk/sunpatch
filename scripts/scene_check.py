@@ -12,6 +12,11 @@ OUT.mkdir(parents=True, exist_ok=True)
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT / "dist")))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 SIZES = [(1920,1080),(1366,768),(1280,720),(1024,768),(844,390)]
+# Default still runs every size. CI shards the same complete suite by viewport.
+if os.getenv("SCENE_VIEWPORT"):
+    requested = tuple(map(int, os.environ["SCENE_VIEWPORT"].split("x")))
+    assert requested in SIZES
+    SIZES = [requested]
 try:
     with sync_playwright() as p:
         options = {"headless": True}
@@ -124,7 +129,9 @@ try:
         assert page.locator('#object-workbench').is_hidden()
         assert page.locator('#price').evaluate("(n)=>document.activeElement===n")
         open_prop(page,'policy')
-        page.locator('.speech').click()
+        # The speech bubble contains protected dialogue buttons at some widths.
+        # Click its non-interactive text to exercise outside dismissal.
+        page.locator('.speech p').click()
         assert page.locator('#object-workbench').is_hidden()
         open_prop(page,'radio')
         page.locator('.motion-switch').click()
@@ -476,6 +483,132 @@ try:
             page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
             assert page.locator('.drawer strong').inner_text()=='$100.00'
             print(f"PASS seven independent training shifts, completion and replay {width}x{height}")
+        # PR09: complete all five advanced shifts and exercise paper documents.
+        advanced_answers=[['36.00','35.00','26.40','47.50','21.60','60.00'],
+                          ['32.00','34.00','22.00','51.00','12.80','25.50'],
+                          ['30.00','35.00','22.00','38.00','18.00','50.00'],
+                          ['40.00','54.00','27.50','60.00','16.00','30.00'],
+                          ['19.80','12.00','35.00','21.60','33.00','42.00']]
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            def advanced_panel(name,capture=True):
+                panel=page.locator('#object-workbench')
+                assert panel.is_visible()
+                if capture: page.screenshot(path=str(OUT/f"{width}x{height}-advanced-{skill}-{name}.png"),animations="disabled")
+                assert panel.evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1"),(width,height,skill,name,"panel")
+                assert panel.locator('.object-body,.object-head,.document-sheet,.document-lines,.coach-note,.working-note,.shift-picker,.rule-list').evaluate_all("(ns)=>ns.every(n=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1)"),(width,height,skill,name,"content")
+                for btn in panel.locator('.coach-actions button,.shift-card,.shift-page-turn:not([hidden])').all():
+                    box=btn.bounding_box()
+                    assert box['height']>=44 and (box['width']>=44 or btn.get_attribute('data-coach-action') is not None)
+                check_dialogue(page,width,height)
+            for skill in [12,9,11,8,10]:
+                open_prop(page,'rent')
+                if page.locator('[data-shift-id="8"]').count()==0:
+                    assert page.locator('.shift-card').count()==8
+                    page.locator('.shift-page-turn').click()
+                assert page.locator('.shift-card').count()==5
+                advanced_panel('selector',skill==12)
+                page.locator('.shift-page-turn').click()
+                assert page.locator('.shift-card').count()==8
+                advanced_panel('selector-first',skill==12)
+                page.locator('.shift-page-turn').click()
+                page.locator('[data-shift-id="'+str(skill)+'"]').click()
+                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+                assert page.locator('.drawer strong').inner_text()=='0/6'
+                for j,answer in enumerate(advanced_answers[skill-8]):
+                    check_dialogue(page,width,height)
+                    assert page.locator('.drawer strong').inner_text()==str(j)+'/6'
+                    doc=skill!=12 or j>=2
+                    record=skill in [10,11] or skill==12 and j>=4
+                    if skill==12: assert page.locator('[data-coach-target=true]').count()==0
+                    if doc:
+                        assert page.locator('.shop').get_attribute('data-document')==('receipt' if record else 'invoice')
+                        assert page.locator('.ticket-price small').inner_text()!='Base'
+                        aria=page.locator('[data-preview=item]').get_attribute('aria-label')
+                        assert 'base ' not in aria.lower() and '$'+answer not in aria
+                        assert page.locator('#price-label').inner_text()==('Record original price' if record else ('Pay total due' if page.locator('#receipt-item').inner_text().startswith('BUY') else 'Charge total due'))
+                        assert page.locator('.item-ticket').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
+                        open_prop(page,'stock-apple')
+                        assert page.locator('.hanging-tag').get_by_text('Base retail',exact=True).count()==0
+                        page.locator('.object-close').click()
+                        open_prop(page,'item')
+                        assert page.locator('.document-target dd').inner_text()=='?'
+                        assert page.locator('.document-target dt').inner_text()==('Original price' if record else 'Total due')
+                        assert page.locator('.document-no-payment').count()==(1 if record else 0)
+                        assert '$'+answer not in page.locator('.document-sheet').inner_text()
+                        assert page.locator('.document-sheet').get_by_text('Rate',exact=True).is_visible()
+                        advanced_panel('document-'+str(j),j<2 or skill==12)
+                        page.locator('.object-close').click()
+                    else:
+                        assert page.locator('.shop').get_attribute('data-document') is None
+                        assert page.locator('.ticket-price small').inner_text()=='Base'
+                        if skill==12: page.screenshot(path=str(OUT/f"{width}x{height}-advanced-12-forward-{j}.png"),animations="disabled")
+                    for _ in range(2):
+                        page.locator('.talk-next').click()
+                        check_dialogue(page,width,height)
+                    if skill!=12 and j in [0,1]:
+                        open_prop(page,'sprig')
+                        if j==0: page.locator('[data-coach-action=start]').click()
+                        if page.locator('.shop').get_attribute('data-tutorial')=='inspect':
+                            page.locator('[data-coach-action=inspect]').click()
+                        open_prop(page,'policy')
+                        if j==1: page.locator('[data-guide-page=supplies]').click()
+                        assert page.locator('.shop').get_attribute('data-tutorial')=='multiplier'
+                        advanced_panel('guide-'+str(j))
+                        open_prop(page,'sprig')
+                        assert page.locator('.coach-formula').count()==(1 if j==0 else 0)
+                        advanced_panel('multiplier-'+str(j))
+                        page.locator('[data-coach-action=calculate]').click()
+                        assert page.locator('.coach-formula').count()==(1 if j==0 else 0)
+                        if j==0: assert '÷' in page.locator('.coach-formula').inner_text() and '?' in page.locator('.coach-formula').inner_text()
+                        advanced_panel('calculate-'+str(j))
+                        page.locator('.object-close').click()
+                    if j==2 or skill==12:
+                        assert page.locator('[data-coach-target=true]').count()==0
+                        open_prop(page,'sprig')
+                        assert page.locator('.coach-formula').count()==0
+                        advanced_panel('independent-'+str(j),j in [0,2])
+                        page.locator('.object-close').click()
+                    assert page.locator('#price').input_value()==''
+                    assert page.locator('.working-note').count()==0
+                    if doc:
+                        for selector in ['.item-ticket','.speech','.receipt']:
+                            assert '$'+answer not in page.locator(selector).inner_text(),(skill,j,selector)
+                    if j==0:
+                        page.locator('.confirm').click()
+                        assert page.locator('.shop').get_attribute('data-shift')=='trading'
+                        assert page.locator('#object-workbench').is_hidden()
+                        page.locator('#price').fill('0')
+                        page.locator('.confirm').click()
+                        assert page.locator('#object-workbench').get_attribute('data-kind')=='working'
+                        advanced_panel('correction')
+                    page.locator('#price').fill(answer)
+                    page.locator('.confirm').click()
+                    assert page.locator('.shop').get_attribute('data-shift')=='settled'
+                    if record:
+                        assert page.locator('#receipt-status').inner_text()=='RECORDED'
+                        assert page.locator('.handoff-coin').count()==0
+                    assert page.locator('.drawer strong').inner_text()==str(j+1)+'/6'
+                    page.locator('.talk-next').click()
+                    if j<5: page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+                    else: page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
+                assert page.locator('#object-workbench').get_attribute('data-kind')=='ledger'
+                assert page.locator('.ledger-page').first.get_by_text('5/6',exact=True).count()>=1
+                assert page.locator('.drawer strong').inner_text()=='6/6'
+                advanced_panel('complete')
+                page.locator('.object-close').click()
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            assert page.locator('.shop').get_attribute('data-training-shift')=='10'
+            assert page.locator('.drawer strong').inner_text()=='0/6'
+            open_prop(page,'rent')
+            page.locator('.shift-page-turn').click()
+            page.locator('[data-shift-id=practice]').click()
+            page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            assert page.locator('.ticket-price small').inner_text()=='Base'
+            print(f"PASS five advanced training shifts, no premature answers, record-only, completion and replay {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
@@ -499,6 +632,19 @@ try:
         assert animated.locator('.tray .art').is_visible()
         assert animated.locator('.drawer strong').inner_text()=='$97.50'
         print("PASS animated arrival/departure/handoff and resize cancellation")
+        # Exercise record-only receipt return with normal motion enabled.
+        animated.locator('[data-preview=rent]').click()
+        animated.locator('.shift-page-turn').click()
+        animated.locator('[data-shift-id="10"]').click()
+        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+        animated.locator('#price').fill('30.00')
+        animated.locator('.confirm').click()
+        assert animated.locator('#receipt-status').inner_text()=='RECORDED'
+        assert animated.locator('#handoff-layer .handoff-art').count()==1
+        assert animated.locator('#handoff-layer .handoff-coin').count()==0
+        animated.wait_for_function("document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
+        assert animated.locator('#handoff-layer svg').count()==0
+        print("PASS animated record-only receipt return without coin exchange")
         assert not errors, errors
         touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
         touch.goto(f"http://127.0.0.1:{server.server_port}/")
@@ -534,6 +680,16 @@ try:
         assert touch.locator('.confirm').is_disabled()
         touch.locator('.talk-next').tap()
         touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
+        touch.locator('[data-preview=rent]').tap()
+        touch.locator('.shift-page-turn').tap()
+        touch.locator('[data-shift-id="11"]').tap()
+        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+        touch.locator('[data-preview=item]').tap()
+        assert touch.locator('.document-target dd').inner_text()=='?'
+        touch.locator('.object-close').tap()
+        touch.locator('#price').fill('40.00')
+        touch.locator('.confirm').tap()
+        assert touch.locator('#receipt-status').inner_text()=='RECORDED'
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         # Trust failure ends play; replay resets the entire shift.
         page.goto(f"http://127.0.0.1:{server.server_port}/")

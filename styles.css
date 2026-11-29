@@ -302,3 +302,33 @@
   .successive-correction{font-size:13px}
   .successive-working p{font-size:15px}
 }
+
+/* PR09: page-turn control remains in the notice header, not on the counter. */
+.shift-page-turn[hidden]{display:none!important}
+.shift-page-turn{min-height:44px;min-width:58px;flex:0 0 auto;padding:4px 7px;background:#e5d1a4;border:1px solid #a58b58;border-bottom:3px solid #967a4f;border-radius:5px;color:#523e2d;font:700 14px/1.05 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+[data-kind=shifts] .object-head h2{flex:1}
+.object-workbench[data-kind=document]{background:linear-gradient(120deg,#eee3c5,#e1cda4);border:2px solid #9d8256}
+.document-sheet{display:grid;gap:5px;padding:9px;background:#fff4d8;border:1px solid #bfaa7c;box-shadow:2px 3px 0 #b5a075;color:#594630;min-width:0}
+.document-heading{display:grid;gap:2px;min-width:0}
+.document-heading small{font-size:clamp(11px,.85vw,14px);font-weight:800;color:#566a44;line-height:1.1}
+.document-heading strong{font-size:clamp(15px,1.15vw,20px);line-height:1.14}
+.document-lines{margin:0;display:grid;gap:1px}
+.document-lines>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;padding:3px 0;border-top:1px dotted #c2a775}
+.document-lines dt{font-size:clamp(14px,1.05vw,18px);font-weight:650;line-height:1.1}
+.document-lines dd{margin:0;font-size:clamp(16px,1.4vw,22px);font-weight:800;color:#35543b;font-variant-numeric:tabular-nums}
+.document-target{background:#f0e5bd;padding-inline:4px!important}
+.document-no-payment{font-size:clamp(12px,.9vw,15px);color:#715b3b;font-weight:700}
+.shop[data-document] .item-ticket .ticket-name{font-size:clamp(16px,1.6vw,24px)}
+.shop[data-document] .ticket-price{font-size:clamp(16px,1.7vw,26px)}
+.shop[data-document=receipt] .register .receipt label{font-size:clamp(15px,1.28vw,20px)}
+@media(max-height:440px) and (orientation:landscape){
+  [data-kind=shifts] .object-head h2{font-size:17px;line-height:1.02}
+  .shift-page-turn{font-size:12px;padding:2px 4px;min-width:52px}
+  .document-sheet{padding:3px 5px;gap:2px}
+  .document-heading strong{font-size:14px}
+  .document-lines>div{padding:1px 0}
+  .document-lines dt{font-size:13px}
+  .document-lines dd{font-size:15px}
+  .document-no-payment{font-size:11px;line-height:1.1}
+  [data-kind=document] .object-head h2{font-size:18px}
+}

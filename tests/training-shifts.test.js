@@ -8,7 +8,7 @@ import {createTutorial,tutorialEvent,tutorialView} from '../tutorial.js';
 import {readFileSync} from 'node:fs';
 const expected=[[240,750,480,880,1000,330],[250,1800,420,175,2700,280],[282,990,940,1350,1620,405],[550,1980,444,1188,2970,703],[660,1150,528,2300,990,3450],[360,1275,720,2040,540,2550],[540,920,810,1840,432,1380]];
 const art=readFileSync(new URL('../assets/objects.svg',import.meta.url),'utf8');
-for(const [i,shift] of TRAINING_SHIFTS.entries())test('Shift '+shift.id+' six coherent exact-cent fixtures and independent scoring',()=>{
+for(const [i,shift] of TRAINING_SHIFTS.slice(0,7).entries())test('Shift '+shift.id+' six coherent exact-cent fixtures and independent scoring',()=>{
   assert.equal(shift.visits.length,6);
   const ids=new Set();
   let state=createShift(shift.id);
