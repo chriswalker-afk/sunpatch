@@ -249,3 +249,28 @@
 }
 
 @media(max-height:440px) and (orientation:landscape){.calculator{padding:2px;grid-template-rows:24px 24px minmax(0,1fr);gap:1px}.keys{gap:1px}}
+
+/* PR06: the robot gestures and illuminates a physical object, not a modal tour. */
+[data-coach-target=true]{outline:3px solid #edc56a!important;outline-offset:2px;box-shadow:0 0 0 5px #f8db8050,0 0 17px #f8d16a66!important}
+[data-coach-target=true]:focus-visible{outline:3px dashed #355c43!important;outline-offset:2px}
+.coach-tag[hidden]{display:none}
+.coach-tag{position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff1c9;border:1px solid #a38451;border-radius:5px 5px 2px 2px;padding:2px 5px;font-size:clamp(11px,1vw,15px);font-weight:800;color:#4c6748;z-index:2;box-shadow:1px 2px 3px #71563855;pointer-events:none}
+.sprig:has(.coach-tag:not([hidden])) .robot-plate{visibility:hidden}
+.object-workbench[data-kind=coach]{background:linear-gradient(130deg,#f8edcb,#e9d7ad);border:2px solid #978057;border-radius:14px 9px 12px 6px}
+.coach-note{min-width:0;display:grid;gap:6px}
+.coach-message{display:grid;grid-template-columns:minmax(0,24%) minmax(0,1fr);gap:7px;align-items:center}
+.coach-message .detail-art{width:100%;height:auto;max-height:100px}
+.coach-message small{font-size:12px;color:#65754a;font-weight:800;letter-spacing:.02em}
+.coach-message p{font-size:clamp(16px,1.24vw,21px);line-height:1.2}
+.coach-formula{padding:4px 5px;background:#fff8df;border:1px solid #bca779;border-radius:4px;color:#385840;font-weight:800;font-size:clamp(15px,1.2vw,20px);font-variant-numeric:tabular-nums}
+.coach-actions{display:flex;align-items:center;gap:4px;min-width:0}
+.coach-actions:empty{display:none}
+.coach-button,.coach-pause,.coach-mental{min-height:44px;min-width:0;padding:4px 7px;border:1px solid #76865b;border-bottom-width:3px;border-radius:6px;background:linear-gradient(#becb91,#92aa72);color:#304c36;font-weight:800;font-size:clamp(14px,1.05vw,17px);cursor:pointer;touch-action:manipulation}
+.coach-button{flex:1}
+.coach-pause{width:44px;flex:0 0 44px;background:#e5d3a5;border-color:#a08a5f}
+.coach-mental{flex:1;background:#f1dfb4;border-color:#aa9060}
+.coach-actions button:focus-visible{outline:3px dashed #385d42;outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){.sprig[data-coach-target=true] .art{animation:coach-wake .7s ease-out 1}@keyframes coach-wake{0%,100%{transform:none}40%{transform:translateY(-4%) rotate(-3deg)}70%{transform:rotate(2deg)}}}
+.shop[data-motion=reduced] .sprig .art{animation:none!important}
+@media(max-height:650px) and (orientation:landscape){.coach-note{gap:3px}.coach-message{grid-template-columns:27px minmax(0,1fr);gap:4px}.coach-message .detail-art{max-height:39px}.coach-message small{font-size:11px}.coach-message p{font-size:15px;line-height:1.13}.coach-formula{font-size:15px;line-height:1.15;padding:3px}.coach-actions{gap:3px}.coach-actions button{font-size:13px;padding:3px 4px}}
+@media(max-height:440px) and (orientation:landscape){.object-workbench[data-kind=coach]{padding:4px;gap:2px}.coach-message{grid-template-columns:minmax(0,1fr)}.coach-message .detail-art{display:none}.coach-message small{display:none}.coach-message p{font-size:15px;line-height:1.15}.coach-formula{font-size:14px;padding:2px 3px}.coach-actions button{font-size:13px}.coach-tag{padding:1px 3px;font-size:11px}[data-coach-target=true]{outline-offset:0;box-shadow:0 0 0 3px #f8db8050!important}}

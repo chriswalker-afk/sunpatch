@@ -278,6 +278,87 @@ try:
             assert page.locator('.drawer strong').inner_text()=='$97.50'
             page.screenshot(path=str(OUT/f"{width}x{height}-corrected.png"),animations="disabled")
             print(f"PASS calculator, invalid input, mistake and correction {width}x{height}")
+        # Sprig's optional, action-driven tutorial at all supported sizes.
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            def guide_shot(name):
+                panel=page.locator('#object-workbench')
+                if panel.is_visible():
+                    assert panel.evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1"), (width,height,name,"coach overflow")
+                    assert panel.locator('.coach-note,.working-note').evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"), (width,height,name)
+                    for btn in panel.locator('.coach-actions button').all():
+                        box=btn.bounding_box()
+                        assert box["height"]>=44 and box["width"]>=44, (width,height,name,box)
+                check_dialogue(page,width,height)
+                assert page.locator('#price').bounding_box()["height"]>=44
+                page.screenshot(path=str(OUT/f"{width}x{height}-coach-{name}.png"),animations="disabled")
+            assert page.locator('.sprig').get_attribute('data-coach-target')=='true'
+            open_prop(page,'sprig')
+            guide_shot('offer')
+            page.locator('[data-coach-action=start]').click()
+            page.locator('[data-coach-action=pause]').click()
+            assert page.locator('[data-coach-target=true]').count()==0
+            open_prop(page,'sprig')
+            page.locator('[data-coach-action=start]').click()
+            assert page.locator('.shop').get_attribute('data-tutorial')=='inspect'
+            guide_shot('inspect-prompt')
+            page.locator('[data-coach-action=inspect]').click()
+            assert page.locator('.shop').get_attribute('data-tutorial')=='guide'
+            assert page.locator('[data-preview=policy]').get_attribute('data-coach-target')=='true'
+            guide_shot('item')
+            open_prop(page,'policy')
+            assert page.locator('.shop').get_attribute('data-tutorial')=='multiplier'
+            guide_shot('guide')
+            open_prop(page,'sprig')
+            guide_shot('multiplier')
+            page.locator('[data-coach-action=calculate]').click()
+            assert page.locator('.shop').get_attribute('data-tutorial')=='calculator'
+            guide_shot('calculator')
+            page.keyboard.type('5*0.4')
+            page.keyboard.press('Enter')
+            assert page.locator('.shop').get_attribute('data-tutorial')=='calculator'
+            assert 'Not quite' in page.locator('.coach-message').inner_text()
+            guide_shot('calculator-retry')
+            page.keyboard.press('Delete')
+            page.keyboard.type('5*0.5')
+            page.keyboard.press('Enter')
+            assert page.locator('.shop').get_attribute('data-tutorial')=='till'
+            assert page.locator('#price').input_value()==''
+            guide_shot('till')
+            page.locator('[data-coach-action=focus-till]').click()
+            page.locator('#price').fill('2.00')
+            page.locator('#price').press('Enter')
+            assert page.locator('.shop').get_attribute('data-tutorial')=='correct'
+            assert page.locator('#object-workbench').get_attribute('data-kind')=='working'
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            guide_shot('correction')
+            page.locator('#price').fill('2.50')
+            page.locator('#price').press('Enter')
+            assert page.locator('.drawer strong').inner_text()=='$97.50'
+            assert page.locator('.talk-next').get_attribute('data-coach-target')=='true'
+            guide_shot('success')
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
+            assert page.locator('.shop').get_attribute('data-tutorial')=='inspect'
+            open_prop(page,'item')
+            open_prop(page,'policy')
+            assert page.locator('.shop').get_attribute('data-tutorial')=='guide'
+            page.locator('[data-guide-page=supplies]').click()
+            assert page.locator('.shop').get_attribute('data-tutorial')=='multiplier'
+            open_prop(page,'sprig')
+            assert page.locator('.coach-formula').count()==0
+            guide_shot('faded')
+            page.locator('[data-coach-action=pause]').click()
+            assert page.locator('#object-workbench').is_hidden()
+            assert page.locator('[data-coach-target=true]').count()==0
+            page.locator('#price').fill('7.50')
+            page.locator('.confirm').click()
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.window').dataset.customer==='nia' && document.querySelector('.window').dataset.phase==='ready'")
+            assert page.locator('[data-coach-target=true]').count()==0
+            assert page.locator('.drawer strong').inner_text()=='$105.00'
+            print(f"PASS Sprig walkthrough, calculator retry, fading and pause {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")

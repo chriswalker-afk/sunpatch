@@ -1,3 +1,4 @@
+import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
 import {mountCalculator} from './calculator.js';
 import {guideRules} from './pricing-policies.js';
@@ -16,9 +17,9 @@ let active = null;
 let guidePage = 'produce';
 let motion = 'system';
 let currentVisit = VISITS[0];
-let shift=createShift(), ready=false, working=null, receiptPage=0;
+let shift=createShift(), ready=false, working=null, receiptPage=0, tutorial=createTutorial();
 const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm'), receiptStatus=shop.querySelector('#receipt-status');
-const calculator=mountCalculator(shop.querySelector('.calculator'));
+const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
 
 const rules = guideRules();
@@ -52,9 +53,13 @@ function describe(id) {
       // Show authoritative working only after a mathematical mistake.
       if(working){
         const equations=working.steps.filter(s=>s.kind!=='answer').map(s=>s.equation.split('; multiplier = ')[0]);
-        return {kind:'working',title:'Sprig',html:'<div class="working-note"><small>Check the price</small>'+equations.map(e=>'<p>'+e+'</p>').join('')+'</div>'};
+        return {kind:'working',title:'Sprig',html:'<div class="working-note"><small>Check the price · try again</small>'+equations.map(e=>'<p>'+e+'</p>').join('')+'</div>'};
       }
-      return {kind:'sprig',title:'Sprig',html:'<div class="sprig-detail">'+art('sprig')+'<div class="sprig-balloon"><p>'+currentVisit.item.help+'</p><span class="sprig-spark" aria-hidden="true">✦</span></div></div>'};
+      const v=tutorialView(tutorial,currentVisit,shift.phase);
+      const action=v.action?'<button type="button" class="coach-button" data-coach-action="'+v.action+'">'+v.label+'</button>':'';
+      const pause=tutorial.enabled&&shift.phase==='trading'?'<button type="button" class="coach-pause" data-coach-action="pause" aria-label="Pause guided tutorial" title="Pause guidance">Ⅱ</button>':'';
+      const mental=tutorial.step==='calculator'?'<button type="button" class="coach-mental" data-coach-action="mental">I worked it out</button>':'';
+      return {kind:'coach',title:'Sprig',html:'<div class="coach-note"><div class="coach-message">'+art('sprig-point-right')+'<div><small>'+v.level+'</small><p>'+v.line+'</p></div></div>'+(v.formula?'<p class="coach-formula">'+v.formula+'</p>':'')+'<div class="coach-actions">'+action+mental+pause+'</div></div>'};
     }
     case 'trust': return {kind:'trust',title:'Community plant',html:'<div class="plant-detail">'+art('potplant')+'<div class="plant-note">'+fact('Community trust',shift.trust+'%')+'<strong>'+trustLabel()+'</strong><p>A gift from the neighbourhood.</p></div></div>'};
     case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
@@ -93,6 +98,8 @@ function openObject(id,{focus=true,toggle=true}={}) {
   render();
   wall.dataset.expanded = id;
   workbench.hidden = false;
+  if(id==='item')guideEvent({type:'inspect'});
+  if(id==='policy')guideEvent({type:'guide',page:guidePage});
   if(focus)title.focus({preventScroll:true});
 }
 for (const trigger of triggers) {
@@ -102,11 +109,14 @@ for (const trigger of triggers) {
 }
 closeKey.addEventListener('click', () => closeObject());
 body.addEventListener('click', event => {
+  const coach=event.target.closest('[data-coach-action]');
+  if(coach&&active==='sprig'){coachAction(coach.dataset.coachAction);return;}
   const ledgerKey=event.target.closest('[data-receipt]');
   if(ledgerKey&&active==='ledger'&&!ledgerKey.disabled){receiptPage+=Number(ledgerKey.dataset.receipt);render();const key=body.querySelector('[data-receipt="'+ledgerKey.dataset.receipt+'"]');(key.disabled?body.querySelector('[data-receipt]:not(:disabled)')||title:key).focus({preventScroll:true});}
   const tab = event.target.closest('[data-guide-page]');
   if (tab && active==='policy') {
     guidePage = tab.dataset.guidePage;
+    guideEvent({type:'guide',page:guidePage});
     render();
     body.querySelector('[data-guide-page="'+guidePage+'"]').focus({preventScroll:true});
   }
@@ -128,6 +138,40 @@ document.addEventListener('keydown', event => {
   if (event.key==='Escape' && active) { event.preventDefault(); closeObject(); }
 });
 
+function guideEvent(event){
+  const next=tutorialEvent(tutorial,event,currentVisit);
+  if(next===tutorial)return;
+  tutorial=next;
+  syncCoach();
+  if(active==='sprig'&&!working)render();
+}
+function syncCoach(){
+  const v=tutorialView(tutorial,currentVisit,shift.phase);
+  shop.dataset.tutorial=tutorial.step;
+  const robot=byId.get('sprig'), tag=robot.querySelector('.coach-tag');
+  const target=v.target&&({sprig:robot,item:byId.get('item'),policy:byId.get('policy'),calculator:shop.querySelector('.calculator'),till:shop.querySelector('.register'),bell:shop.querySelector('.talk-next')}[v.target]);
+  // The pointing pose and light are visual cues, not overlays or hit targets.
+  for(const el of shop.querySelectorAll('[data-coach-target]'))el.removeAttribute('data-coach-target');
+  if(target)target.dataset.coachTarget='true';
+  tag.hidden=!v.target;
+  tag.textContent=v.tag;
+  robot.setAttribute('aria-label','Sprig, helper robot'+(v.target?', '+v.tag:''));
+  robot.querySelector('.art use').setAttribute('href','assets/objects.svg#'+(v.target==='policy'?'sprig-point-up':v.target&&v.target!=='sprig'?'sprig-point-right':'sprig'));
+  const live=shop.querySelector('#coach-live');
+  const msg=v.target?'Sprig: '+v.line:'';
+  if(live.textContent!==msg)live.textContent=msg;
+}
+function coachAction(action){
+  if(shift.phase!=='trading')return;
+  if(action==='start'){guideEvent({type:'start'});title.focus({preventScroll:true});}
+  else if(action==='pause'){guideEvent({type:'pause'});closeObject();}
+  else if(action==='inspect')openObject('item');
+  else if(action==='guide')openObject('policy');
+  else if(action==='calculate'){guideEvent({type:'calculate'});shop.querySelector('.calc-screen').focus({preventScroll:true});}
+  else if(action==='focus-calc')shop.querySelector('.calc-screen').focus({preventScroll:true});
+  else if(action==='mental'){guideEvent({type:'mental'});price.focus({preventScroll:true});}
+  else if(action==='focus-till')price.focus({preventScroll:true});
+}
 function isClosed(){return shift.phase==='complete'||shift.phase==='failed';}
 function trustLabel(){return shift.trust>=90?'Thriving':shift.trust>=60?'Healthy':shift.trust>=25?'Struggling':'Critical';}
 function sync(){
@@ -147,6 +191,7 @@ function sync(){
   }
   confirm.disabled=!ready||shift.phase!=='trading';
   price.readOnly=shift.phase!=='trading'||!ready;
+  syncCoach();
 }
 function setReceipt(kind,text){
   shop.querySelector('.register').dataset.receipt=kind;
@@ -174,6 +219,7 @@ function submit(){
     price.setAttribute('aria-invalid','true');
     working=result.solution;
     const failed=shift.phase==='failed';
+    guideEvent({type:failed?'failed':'mistake'});
     setReceipt('wrong',failed?'Trust lost. Replay.':'Check the price.');
     const reaction=responses[currentVisit.customer.id];
     customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line:failed?'I think we’ll close for today.':result.direction==='too-low'?reaction.low:reaction.high});
@@ -183,7 +229,7 @@ function submit(){
     return;
   }
   if(result.status==='correct'){
-    working=null;price.removeAttribute('aria-invalid');
+    working=null;guideEvent({type:'settled'});price.removeAttribute('aria-invalid');
     price.value=dollars(result.record.amountCents).slice(1);
     setReceipt('paid',currentVisit.item.direction==='buy'?'PAID':'RECEIVED');
     receiptPage=shift.records.length-1;
@@ -208,10 +254,10 @@ price.addEventListener('input',()=>{
   customerController?.clearReaction();
 });
 customerController=mountCustomers(shop,{
-  onVisitChange(visit){currentVisit=visit;working=null;calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig')render();sync();},
+  onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig')render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){shift=advanceShift(shift,visit.id);if(shift.phase==='complete'){setReceipt('paid','SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger')render();sync();return shift.phase;},
-  onReplay(){shift=createShift();working=null;receiptPage=0;closeObject({restore:false});sync();}
+  onNext(visit){shift=advanceShift(shift,visit.id);if(shift.phase==='complete'){guideEvent({type:'complete'});setReceipt('paid','SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger')render();sync();return shift.phase;},
+  onReplay(){shift=createShift();working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
 sync();
 
