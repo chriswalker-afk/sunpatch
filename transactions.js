@@ -1,3 +1,4 @@
+import {createEconomy,applyEconomy,settleRent} from './economy.js';
 import {getShift} from './training-shifts.js';
 import {problemForVisit} from './visit-pricing.js';
 import {solveProblem,validateAnswer,formatMoney} from './percentage-engine.js';
@@ -10,7 +11,7 @@ export function createShift(shiftId='practice'){
   const chosen=getShift(shiftId);
   return {shiftId:chosen.id,index:0,phase:'trading',cashCents:10000,trust:80,records:[],
     wrongAttempts:0,firstAttemptCorrect:0,currentMistakes:0,lastWrongCents:null,
-    lots:createInventory()};
+    lots:createInventory(),...(chosen.economy?createEconomy():{})};
 }
 export function stockSummary(state,key){return summarizeStock(state.lots,key);}
 const reply=(state,status,extra={})=>({state,status,...extra});
@@ -36,6 +37,17 @@ export function submitPrice(state,visitId,raw){
     const record={id:visit.id,customer:visit.customer.name,item:visit.item.name,condition:visit.item.condition,direction:visit.item.direction,amountCents:amount,cashDelta:0,balanceCents:state.cashCents,...(visit.item.document?{target:solved.target}: {})};
     return reply({...state,phase:'settled',records:[...state.records,record],trust:Math.min(100,state.trust+2),firstAttemptCorrect:state.firstAttemptCorrect+(state.currentMistakes===0?1:0)},'correct',{record});
   }
+  if(chosen.economy){
+    const item=visit.item;
+    const tx={id:visit.id,direction:item.direction,stock:item.stock,amountCents:amount,customerId:visit.customer.id,
+      netCents:item.baseCents,taxBps:item.taxBps,receiptId:item.receiptId,quantity:item.returnQuantity};
+    const econ=applyEconomy(state,tx);
+    if(econ.status!=='ok')return reply(state,'blocked',{reason:econ.reason});
+    const record={id:visit.id,customer:visit.customer.name,item:item.name,condition:item.condition,direction:item.direction,
+      amountCents:amount,balanceCents:econ.state.cashCents,...econ.details};
+    return reply({...econ.state,phase:'settled',records:[...state.records,record],trust:Math.min(100,state.trust+2),
+      firstAttemptCorrect:state.firstAttemptCorrect+(state.currentMistakes===0?1:0)},'correct',{record});
+  }
   if(buying&&state.cashCents<amount)return reply(state,'blocked',{reason:'funds'});
   const inventory=applyInventory(state.lots,{id:visit.id,direction:visit.item.direction,
     stock:visit.item.stock,amountCents:amount});
@@ -54,7 +66,10 @@ export function submitPrice(state,visitId,raw){
 export function advanceShift(state,visitId){
   const visits=getShift(state.shiftId).visits;
   if(state.phase!=='settled'||visits[state.index]?.id!==visitId)return state;
-  if(state.index===visits.length-1)return {...state,phase:'complete'};
+  if(state.index===visits.length-1){
+    if(getShift(state.shiftId).economy){const closed=settleRent(state);return {...closed,phase:closed.economyStatus==='failed'?'failed':'complete'};}
+    return {...state,phase:'complete'};
+  }
   return {...state,index:state.index+1,phase:'trading',currentMistakes:0,lastWrongCents:null};
 }
 export const signedMoney=n=>(n<0?'−':'+')+formatMoney(Math.abs(n));

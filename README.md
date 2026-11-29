@@ -28,3 +28,6 @@ Three more independent six-customer shifts teach successive increases, successiv
 
 ### PR09: training shifts 8–12
 Five new independent six-visit shifts complete the percentage curriculum. Missing-amount invoices and reverse-percentage receipts show only the known amount and rate; record-only requests have their own till and ledger labels. The existing notice turns between two pages. Mixed orders do not announce their technique. See [PR09](docs/PR09.md).
+
+### PR11: shop economy
+Open the wall notice, turn to page two and choose Shop economy. Play a deterministic shop day or a cash-short day. The till shows spendable cash, the ledger separates tax, inventory, cost of sales and profit, and rent is settled once on closing. Returns use the original receipt. Training and practice retain their existing rules. See [PR11](docs/PR11.md).

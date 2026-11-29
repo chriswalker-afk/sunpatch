@@ -15,7 +15,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
   const input = shop.querySelector('#price');
   const flightLayer = shop.querySelector('#handoff-layer');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let visits=VISITS, visitIndex=0, beat=0, busy=false, animations=new Set(), outcome=null, finished=false;
+  let visits=VISITS, visitIndex=0, beat=0, busy=false, animations=new Set(), outcome=null, finished=false, closingFailed=false;
   const visit = () => visits[visitIndex];
   const motionOK = () => !reduced.matches && shop.dataset.motion!=='reduced' && shop.getClientRects().length>0;
   function cancelAnimations() { for (const a of animations) a.cancel(); }
@@ -34,21 +34,21 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     const bell=settled||failed||finished;
     const face=outcome?.face||b.face;
     portrait.querySelector('use').setAttribute('href',href(face));
-    line.textContent=finished?'Shift complete! Ring to replay.':outcome?.line||b.line;
+    line.textContent=finished?(closingFailed?'Rent unpaid. Ring to replay.':v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
     stage.dataset.customer=v.customer.id;
     stage.dataset.beat=String(beat);
     stage.dataset.expression=face;
-    stage.dataset.outcome=finished?'complete':outcome?.kind||'none';
+    stage.dataset.outcome=finished?(closingFailed?'failed':'complete'):outcome?.kind||'none';
     prev.setAttribute('aria-disabled',String(busy||bell||(!outcome&&beat===0)));
     next.setAttribute('aria-disabled',String(busy||(!bell&&last&&!outcome)));
     next.dataset.last=String(bell||last);
     next.querySelector('.talk-bell span').textContent=finished||failed?'Replay':settled&&visitIndex===visits.length-1?'Close':settled?'Next':last?'Trade':'Next';
-    const label=finished||failed?(v.shiftId?'Replay training shift':'Replay practice shift'):settled?(visitIndex===visits.length-1?(v.shiftId?'Close training shift':'Close practice shift'):'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
+    const label=finished||failed?(v.economy?'Replay shop day':v.shiftId?'Replay training shift':'Replay practice shift'):settled?(visitIndex===visits.length-1?(v.economy?'Close shop and settle rent':v.shiftId?'Close training shift':'Close practice shift'):'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
     next.setAttribute('aria-label',label);next.title=label;
   }
   function showVisit({clearDraft=false}={}) {
-    outcome=null;finished=false;portrait.style.visibility='';trayArt.style.visibility='';
-    const v=visit(), i=v.item, doc=documentView(v),action=doc?doc.action:i.direction==='buy'?'Pay customer':'Charge customer';
+    outcome=null;finished=false;closingFailed=false;portrait.style.visibility='';trayArt.style.visibility='';
+    const v=visit(), i=v.item, doc=documentView(v),action=doc?doc.action:i.direction==='buy'?'Pay customer':i.direction==='return'?'Refund customer':'Charge customer';
     stage.querySelector('#customer-name').textContent=v.customer.name;
     stage.querySelector('#customer-role').textContent=v.customer.role;
     speech.setAttribute('aria-label',v.customer.name+', '+v.customer.role);
@@ -58,16 +58,16 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       inspection.setAttribute('aria-label','Inspect '+doc.heading+', '+i.name+', '+doc.condition+', '+doc.givenLabel+' '+doc.givenValue+', rate '+doc.rate+', find '+doc.targetLabel+(doc.record?', no payment':''));
     }else{
       delete shop.dataset.document;
-      inspection.setAttribute('aria-label','Inspect '+i.name+', '+i.condition+', base '+(i.direction==='buy'?'purchase':'retail')+' value '+dollars(i.baseCents));
+      inspection.setAttribute('aria-label','Inspect '+i.name+', '+i.condition+', base '+(i.direction==='buy'?'purchase':i.direction==='return'?'receipt paid':'retail')+' value '+dollars(i.baseCents));
     }
     shop.querySelector('#item-name').textContent=i.name;
     shop.querySelector('#item-direction').textContent='· '+(doc?doc.kind:i.direction);
-    shop.querySelector('.ticket-price small').textContent=doc?doc.givenLabel:'Base';
+    shop.querySelector('.ticket-price small').textContent=doc?doc.givenLabel:i.direction==='return'?'Paid':i.taxBps?'Before tax':'Base';
     shop.querySelector('#item-base').textContent=doc?doc.givenValue:dollars(i.baseCents);
     shop.querySelector('.item-ticket .condition').textContent=doc?doc.condition+' · '+doc.rate:i.condition;
     shop.querySelector('#receipt-item').textContent=i.direction.toUpperCase()+' · '+i.name.toUpperCase();
     shop.querySelector('#price-label').textContent=action;
-    input.setAttribute('aria-label',doc?doc.action+' in dollars':i.direction==='buy'?'Amount to pay customer in dollars':'Amount to charge customer in dollars');
+    input.setAttribute('aria-label',doc?doc.action+' in dollars':i.direction==='buy'?'Amount to pay customer in dollars':i.direction==='return'?'Amount to refund customer in dollars':'Amount to charge customer in dollars');
     shop.querySelector('.confirm').setAttribute('aria-label',doc?.record?'Confirm original price record':'Confirm price');
     if(clearDraft) input.value='';
     updateBeat();
@@ -78,7 +78,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     // requested stock on the tray. Motion is decorative; the ticket is authoritative.
     if(!motionOK()) return;
     const a=trayArt.getBoundingClientRect(), p=portrait.getBoundingClientRect();
-    const start=visit().item.document||visit().item.direction==='buy'
+    const start=visit().item.document||['buy','return'].includes(visit().item.direction)
       ? {x:p.left+p.width*.50,y:p.top+p.height*.82}
       : (()=>{const s=shop.querySelector('[data-preview=stock-'+stockKey(visit())+']').getBoundingClientRect();return {x:s.left+s.width*.5,y:s.top+s.height*.5};})();
     if(!a.width||!a.height) return;
@@ -115,9 +115,9 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     if(replay){onReplay();visitIndex=0;}
     else{
       const phase=onNext(visit());
-      if(phase==='complete'){
-        finished=true;outcome=null;portrait.style.visibility='hidden';trayArt.style.visibility='hidden';
-        stage.dataset.phase='complete';busy=false;updateBeat();return;
+      if(phase==='complete'||phase==='failed'){
+        closingFailed=phase==='failed';finished=true;outcome=null;portrait.style.visibility='hidden';trayArt.style.visibility='hidden';
+        stage.dataset.phase=phase;busy=false;updateBeat();return;
       }
       if(phase!=='trading'){stage.dataset.phase='ready';busy=false;updateBeat();return;}
       visitIndex++;

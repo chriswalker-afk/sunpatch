@@ -1,3 +1,4 @@
+import {ECONOMY_SHIFTS,ECONOMY_RULES} from './economy-demo.js';
 import {VISITS} from './visits.js';
 import {getPolicy,guideRules} from './pricing-policies.js';
 
@@ -184,11 +185,12 @@ export const TRAINING_SHIFTS=Object.freeze([
 const PRACTICE=Object.freeze({id:'practice',title:'Practice shift',short:'Practice',training:false,visits:VISITS});
 export const SHIFTS=Object.freeze([PRACTICE,...TRAINING_SHIFTS]);
 export function getShift(id='practice'){
-  const shift=SHIFTS.find(s=>s.id===id);
+  const shift=[...SHIFTS,...ECONOMY_SHIFTS].find(s=>s.id===id);
   if(!shift)throw new RangeError('Unknown shift: '+String(id));
   return shift;
 }
 export function getVisitPolicies(visit){
+  if(visit.economy&&visit.economyPolicy)return [visit.economyPolicy];
   if(!visit.shiftId)return [getPolicy(visit.item.policy)];
   const shift=getShift(visit.shiftId);
   if(!shift.training||shift.skill!==visit.skill)throw new RangeError('Visit/shift skill mismatch');
@@ -205,6 +207,7 @@ export function getVisitPolicies(visit){
 export function getVisitPolicy(visit){return getVisitPolicies(visit)[0];}
 export function rulesForShift(id){
   const shift=getShift(id);
+  if(shift.economy){const rules={produce:guideRules().produce.filter(x=>x[0]==='Insect damage'),supplies:guideRules().supplies.filter(x=>x[0]==='Refurbished equipment')};for(const p of ECONOMY_RULES)rules[p.page].push([p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down']);return rules;}
   if(!shift.training)return guideRules();
   return Object.fromEntries(['produce','supplies'].map(page=>[page,shift.rules.filter(p=>p.page===page).map(p=>[p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down'])]));
 }

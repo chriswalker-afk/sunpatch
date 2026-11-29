@@ -1,3 +1,4 @@
+import {economySummary} from './economy.js';
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
 import {lotsForShelf,compostLots,quantityOf} from './inventory.js';
@@ -14,7 +15,7 @@ const title = document.querySelector('#object-title');
 const body = document.querySelector('#object-body');
 const closeKey = workbench.querySelector('.object-close');
 const pageTurn=workbench.querySelector('.shift-page-turn');
-let shiftPage=0;
+let shiftPage=0, rentView='shifts', ledgerView='accounts';
 const triggers = [...shop.querySelectorAll('[data-preview]')];
 const byId = new Map(triggers.map(trigger => [trigger.dataset.preview, trigger]));
 let active = null;
@@ -37,6 +38,31 @@ function rulePage() {
     Object.keys(rules).map(key => '<button type="button" class="paper-tab" data-guide-page="'+key+'" aria-pressed="'+(guidePage===key)+'">'+(key==='produce'?'Produce':'Supplies')+'</button>').join('')+
     '</div><dl class="rule-list">'+rules[guidePage].map(([label,value,kind])=>'<div><dt>'+label+'</dt><dd class="'+kind+'">'+value+'</dd></div>').join('')+'</dl>'+(chosen().skill>=5&&chosen().skill<=7?'<p class="successive-guide-note">Each rule uses the new price. Follow the item’s order.</p>':'')+'</div>';
 }
+const moneySigned=n=>n<0?'−'+dollars(-n):dollars(n);
+const account=(label,n,key)=>'<div class="account-line" data-account="'+key+'"><span>'+label+'</span><b>'+moneySigned(n)+'</b></div>';
+function economyLedger(){
+  const e=economySummary(shift),record=shift.records[receiptPage];
+  if(ledgerView==='receipts'){
+    const heading='<div class="economy-receipt-heading">'+(record?'<small>'+record.direction.toUpperCase()+' · '+record.id+'</small><strong>'+record.item+'</strong>':'<strong>No entries yet</strong>')+'<small>'+(shift.records.length?receiptPage+1:0)+'/'+shift.records.length+'</small></div>';
+    const nav='<div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button>'+heading+'<button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage>=shift.records.length-1?'disabled':'')+'>›</button></div>';
+    const rows=record?'<div class="account-receipt">'+
+      account(record.direction==='record'?'Recorded':'Cash change',record.direction==='record'?record.amountCents:record.cashDelta,'receipt-amount')+
+      (record.direction==='record'?'<small>No payment</small>':account('Tax change',record.taxDelta||0,'receipt-tax')+account('Stock cost',record.cogsDelta||0,'receipt-cogs'))+
+      (record.direction==='return'?'<small>Original: '+record.receiptId+'</small>':'')+'</div>':'';
+    return {kind:'ledger',title:'Receipts',html:'<div class="ledger-page economy-journal">'+nav+rows+'</div>'};
+  }
+  return {kind:'ledger',title:'Day ledger',html:'<div class="ledger-spread economy-accounts"><div class="ledger-page">'+
+    account('Cash in till',e.cashCents,'cash')+account('Available',e.availableCents,'available')+account('Tax owed',e.taxCents,'tax')+account('Stock value',e.inventoryCents,'inventory')+
+    '</div><div class="ledger-page">'+account('Net sales',e.revenueCents,'revenue')+account('Cost of sales',e.cogsCents,'cogs')+
+    account('Rent paid',e.rentPaidCents,'rent')+account('Profit',e.profitCents,'profit')+'</div></div>'};
+}
+function rentNotice(){
+  const e=economySummary(shift),state=e.status==='closed'?'PAID':e.status==='failed'?'UNPAID':'DUE AT CLOSE';
+  return {kind:'rent-bill',title:'Rent notice',html:'<div class="rent-bill document-sheet"><div class="rent-stamp" data-rent-status="'+e.status+'">'+state+'</div>'+
+    '<dl class="document-lines"><div><dt>Daily rent</dt><dd>'+dollars(e.rentCents)+'</dd></div><div><dt>Available</dt><dd>'+dollars(e.availableCents)+'</dd></div></dl>'+
+    '<small>'+(e.status==='failed'?'Not enough available cash. Shop closed.':e.status==='closed'?'Settled once. Tax remains reserved.':'Tax is reserved. Ring bell at close.')+'</small>'+
+    '<button type="button" class="economy-paper-key" data-shift-menu>Shift choices</button></div>'};
+}
 function describe(id) {
   if (id.startsWith('stock-')) {
     const key=id.slice(6), bin=key==='compost-only';
@@ -54,6 +80,7 @@ function describe(id) {
   switch (id) {
     case 'policy': return {kind:'guide',title:'Price guide',html:rulePage()};
     case 'ledger': {
+      if(chosen().economy)return economyLedger();
       const records=shift.records;
       const record=records[receiptPage], training=chosen().training;
       const journal=record?'<small>'+(record.direction==='record'?'RECORD ':'RECEIPT ')+(receiptPage+1)+'/'+records.length+'</small><strong>'+record.item+'</strong><b class="ledger-delta">'+(training?dollars(record.amountCents):signedMoney(record.cashDelta))+'</b><div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button><button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage===records.length-1?'disabled':'')+'>›</button></div>':'<small>TRANSACTIONS</small><p>No entries yet.</p><span class="ledger-rule"></span>';
@@ -61,6 +88,11 @@ function describe(id) {
     }
     case 'item': {
       const i=currentVisit.item,doc=documentView(currentVisit);
+      if(i.direction==='return'){
+        const sale=shift.sales.find(x=>x.id===i.receiptId);
+        if(!sale)throw new Error('Return receipt missing');
+        return {kind:'document',title:'Original receipt',html:'<div class="document-sheet return-sheet"><div class="document-heading"><small>RECEIPT '+sale.id+'</small><strong>Spades · '+currentVisit.customer.name+'</strong></div><dl class="document-lines"><div><dt>Original order</dt><dd>'+sale.quantity+'</dd></div><div><dt>Paid incl. tax</dt><dd>'+dollars(sale.grossCents)+'</dd></div><div><dt>Returning</dt><dd>'+i.returnQuantity+'</dd></div><div class="document-target"><dt>Refund due</dt><dd>?</dd></div></dl></div>'};
+      }
       if(doc)return {kind:'document',title:doc.heading,html:'<div class="document-sheet"><div class="document-heading"><small>SUNPATCH · '+i.name+'</small><strong>'+doc.condition+'</strong></div><dl class="document-lines"><div><dt>'+doc.givenLabel+'</dt><dd>'+doc.givenValue+'</dd></div><div><dt>Rate</dt><dd>'+doc.rate+'</dd></div><div class="document-target"><dt>'+doc.targetLabel+'</dt><dd>?</dd></div></dl>'+(doc.record?'<small class="document-no-payment">Record only · no payment</small>':'')+'</div>'};
       return {kind:'inspect',title:'Closer look',html:'<div class="inspection-detail"><div class="magnifier">'+art(i.art)+'</div><div class="inspection-label">'+fact(i.name+' · '+i.direction,dollars(i.baseCents)+' base')+'<strong>'+i.condition+'</strong><p>'+i.detail+'</p></div></div>'};
     }
@@ -80,7 +112,11 @@ function describe(id) {
     }
     case 'trust': return {kind:'trust',title:'Community plant',html:'<div class="plant-detail">'+art('potplant')+'<div class="plant-note">'+fact('Community trust',shift.trust+'%')+'<strong>'+trustLabel()+'</strong><p>A gift from the neighbourhood.</p></div></div>'};
     case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
-    case 'rent': return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>Choose a shift · restarts play</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+'</div></div>'};
+    case 'rent': {
+      if(rentView==='rent')return rentNotice();
+      if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button></div><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div>'};
+      return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
+    }
     case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
     case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings"><p>Radio is quiet.</p><button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
     default: throw new Error('Unknown scene object: '+id);
@@ -90,8 +126,13 @@ function render() {
   const content = describe(active);
   workbench.dataset.kind = content.kind;
   title.textContent = content.title;
-  pageTurn.hidden=content.kind!=='shifts';
-  if(!pageTurn.hidden){
+  const ledgerTurn=active==='ledger'&&chosen().economy;
+  pageTurn.hidden=content.kind!=='shifts'&&!ledgerTurn;
+  if(ledgerTurn){
+    pageTurn.textContent=ledgerView==='accounts'?'Receipts ›':'‹ Accounts';
+    pageTurn.setAttribute('aria-label',ledgerView==='accounts'?'Show economy receipts':'Show economy accounts');
+    delete workbench.dataset.shiftPage;
+  }else if(!pageTurn.hidden){
     pageTurn.textContent=shiftPage===0?'8–12 ›':'‹ 1–7';
     pageTurn.setAttribute('aria-label',shiftPage===0?'Show training shifts 8 to 12':'Show practice and training shifts 1 to 7');
     workbench.dataset.shiftPage=String(shiftPage+1);
@@ -116,8 +157,8 @@ function openObject(id,{focus=true,toggle=true}={}) {
   active = id;
   lotPage=0;
   if (id==='policy') guidePage='produce';
-  if (id==='rent') shiftPage=Number(shift.shiftId)>=8?1:0;
-  if (id==='ledger') receiptPage=Math.max(0,shift.records.length-1);
+  if (id==='rent'){shiftPage=Number(shift.shiftId)>=8?1:0;rentView=chosen().economy?'rent':'shifts';}
+  if (id==='ledger'){receiptPage=Math.max(0,shift.records.length-1);ledgerView='accounts';}
   const trigger = byId.get(id);
   trigger.setAttribute('aria-expanded','true');
   trigger.dataset.active = 'true';
@@ -134,12 +175,14 @@ for (const trigger of triggers) {
   trigger.addEventListener('click', () => openObject(trigger.dataset.preview));
 }
 closeKey.addEventListener('click', () => closeObject());
-pageTurn.addEventListener('click',()=>{if(active!=='rent')return;shiftPage=1-shiftPage;render();pageTurn.focus({preventScroll:true});});
+pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
 body.addEventListener('click', event => {
   if(event.target.closest('[data-lot-step]')&&active?.startsWith('stock-')){
     const key=active.slice(6), lots=key==='compost-only'?compostLots(shift.lots):lotsForShelf(shift.lots,key);
     if(lots.length>1){lotPage=(lotPage+1)%lots.length;render();body.querySelector('[data-lot-step]').focus({preventScroll:true});}return;
   }
+  if(active==='rent'&&event.target.closest('[data-economy-menu]')){rentView='economy';render();title.focus({preventScroll:true});return;}
+  if(active==='rent'&&event.target.closest('[data-shift-menu]')){rentView='shifts';shiftPage=0;render();title.focus({preventScroll:true});return;}
   const selection=event.target.closest('[data-shift-id]');
   if(selection&&active==='rent'){chooseShift(selection.dataset.shiftId);return;}
   const coach=event.target.closest('[data-coach-action]');
@@ -218,13 +261,15 @@ function trustLabel(){return shift.trust>=90?'Thriving':shift.trust>=60?'Healthy
 function sync(){
   shop.dataset.shift=shift.phase;
   shop.dataset.trainingShift=shift.shiftId;
-  const selected=chosen(), training=selected.training;
-  shop.querySelector('.drawer strong').textContent=training?shift.records.length+'/'+selected.visits.length:dollars(shift.cashCents);
-  shop.querySelector('.drawer > span').textContent=training?'Served':'Cash';
+  const selected=chosen(), training=selected.training, economy=selected.economy;
+  shop.querySelector('.drawer strong').textContent=training?shift.records.length+'/'+selected.visits.length:dollars(economy?economySummary(shift).availableCents:shift.cashCents);
+  shop.querySelector('.drawer > span').textContent=training?'Served':economy?'Available':'Cash';
   const notice=byId.get('rent');
-  notice.querySelector('.rent-paper > span').textContent=training?'Shift '+selected.id:'Practice';
-  notice.querySelector('.rent-paper small').textContent=training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
-  notice.setAttribute('aria-label','Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
+  notice.querySelector('.rent-paper > span').textContent=training?'Shift '+selected.id:economy?'Rent':'Practice';
+  notice.querySelector('.rent-paper strong').textContent=economy?'$25':'No rent';
+  notice.querySelector('.rent-paper small').textContent=economy?({open:'Due at close',closed:'Paid',failed:'Unpaid'}[shift.economyStatus]):training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
+  notice.setAttribute('aria-label',economy?'Rent notice, '+dollars(shift.rentCents)+', '+shift.economyStatus:'Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
+  notice.querySelector('.prop-tip').textContent=economy?'Rent and shift choices':'Choose a training shift';
   const plant=shop.querySelector('[data-preview=trust]');
   plant.setAttribute('aria-label','Community plant, trust '+shift.trust+' percent');
   plant.dataset.health=trustLabel().toLowerCase();
@@ -264,7 +309,7 @@ function submit(){
     price.setAttribute('aria-invalid','true');price.focus({preventScroll:true});return;
   }
   if(result.status==='blocked'){
-    setReceipt('invalid',result.reason==='funds'?'Not enough cash.':'Stock unavailable.');return;
+    setReceipt('invalid',result.reason==='funds'?'Not enough available cash.':result.reason==='receipt'?'Return receipt invalid.':result.reason==='amount'?'Receipt amount mismatch.':'Stock unavailable.');return;
   }
   if(result.status==='incorrect'){
     price.setAttribute('aria-invalid','true');
@@ -283,7 +328,7 @@ function submit(){
   if(result.status==='correct'){
     working=null;guideEvent({type:'settled'});price.removeAttribute('aria-invalid');
     price.value=dollars(result.record.amountCents).slice(1);
-    setReceipt('paid',currentVisit.item.direction==='record'?'RECORDED':currentVisit.item.direction==='buy'?'PAID':'RECEIVED');
+    setReceipt('paid',currentVisit.item.direction==='record'?'RECORDED':currentVisit.item.direction==='buy'?'PAID':currentVisit.item.direction==='return'?'REFUNDED':'RECEIVED');
     receiptPage=shift.records.length-1;
     if(active==='sprig')closeObject({restore:false});
     else if(active==='ledger'||active?.startsWith('stock-')||active==='trust')render();
@@ -293,7 +338,7 @@ function submit(){
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&shop.dataset.motion!=='reduced'){
       receipt.animate([{transform:'translateY(4px)',opacity:.65},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'});
     }
-    void customerController.exchange(currentVisit.item.direction==='buy');
+    void customerController.exchange(['buy','return'].includes(currentVisit.item.direction));
     shop.querySelector('.talk-next').focus({preventScroll:true});
   }
 }
@@ -308,7 +353,7 @@ price.addEventListener('input',()=>{
 customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig'||active==='policy'||active?.startsWith('stock-'))render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){shift=advanceShift(shift,visit.id);if(shift.phase==='complete'){guideEvent({type:'complete'});setReceipt('paid','SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger')render();sync();if(shift.phase==='complete'&&chosen().training){openObject('ledger',{focus:false,toggle:false});}return shift.phase;},
+  onNext(visit){shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?'RENT UNPAID':chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(shift.phase==='failed'&&chosen().economy){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
   onReplay(){shift=createShift(shift.shiftId);working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
 sync();

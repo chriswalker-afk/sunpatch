@@ -4,8 +4,8 @@ import {ProblemError,solveProblem,publicProblem,formatMoney} from './percentage-
 // The adapter accepts only known fields, never a hidden base or solved amount.
 export function problemForVisit(visit) {
   const item=visit?.item,skill=effectiveSkill(visit||{});
-  if(!item||typeof visit.id!=='string'||!['buy','sell','record'].includes(item.direction))throw new ProblemError('visit','Invalid visit.');
-  if(!Number.isInteger(skill)||skill<1||skill>11||(!visit.shiftId&&skill>=8))throw new ProblemError('skill','Invalid training skill.');
+  if(!item||typeof visit.id!=='string'||!['buy','sell','record',...(visit.economy?['return']:[])].includes(item.direction))throw new ProblemError('visit','Invalid visit.');
+  if(!Number.isInteger(skill)||skill<1||skill>11||(!visit.shiftId&&!visit.economy&&skill>=8))throw new ProblemError('skill','Invalid training skill.');
   const policies=getVisitPolicies(visit);
   if(item.condition!==policies.map(p=>p.label).join(' → '))throw new ProblemError('policy','Displayed conditions do not match ordered pricing policies.');
   let p;

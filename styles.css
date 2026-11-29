@@ -349,3 +349,72 @@
 .object-body .lot-count,.object-body .lot-cost{font-size:clamp(12px,1vw,16px);line-height:1.15;color:#4a5339;font-weight:650;overflow-wrap:anywhere}
 @media(max-width:1100px){.shelf-name{gap:3px;padding-inline:3px}.shelf-title{font-size:13px}.compost-bin{padding-inline:4px}}
 @media(max-height:650px) and (orientation:landscape){.inventory-detail .woven-basket{width:min(100%,70px)}.inventory-detail .lot-basket{gap:2px}.inventory-detail .hanging-tag{gap:3px}.lot-turn{font-size:12px}.lot-condition{font-size:14px}}
+
+/* PR11: the financial figures live on the existing paper objects and till. */
+.economy-card,.economy-paper-key{min-height:44px;min-width:0;border:1px solid #9e8b62;border-bottom:3px solid #9c8359;border-radius:5px;background:linear-gradient(#f9e8bd,#e5cfa0);color:#523e2d;font:700 13px/1.15 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;padding:4px}
+.economy-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.economy-card b{font:700 19px/1 Georgia,serif;color:#45654a}
+.economy-menu,.economy-choices{display:grid;gap:5px;min-width:0}
+.economy-choices{grid-template-columns:1fr 1fr}
+.rent-stamp{color:#566b48;letter-spacing:.04em;font-weight:800;font-size:clamp(14px,1.25vw,20px)}
+.rent-stamp[data-rent-status=failed]{color:#934733}
+.account-line{display:grid;gap:1px;min-width:0;line-height:1.15;padding:2px 0;border-bottom:1px dotted #b6a37d}
+.account-line span{font-size:clamp(12px,1vw,16px);font-weight:650}
+.account-line b{font-size:clamp(15px,1.4vw,22px);white-space:nowrap}
+.economy-accounts .ledger-page{gap:3px;align-items:stretch}
+.economy-journal{gap:3px;align-items:stretch}
+.account-receipt{display:grid;gap:2px;min-width:0}
+.economy-journal .account-line{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.economy-journal .ledger-pages{justify-content:space-between}
+.rent-bill small{font-size:clamp(12px,1vw,15px);line-height:1.12}
+.shop[data-training-shift^=economy] .drawer{gap:.3em}
+@media(max-height:650px) and (orientation:landscape){
+  .economy-card{font-size:11px;padding:2px}
+  .economy-card b{font-size:16px}
+  .economy-accounts .ledger-page{gap:1px}
+  .account-line{padding:1px 0;gap:0}
+  .account-line span{font-size:11px}.account-line b{font-size:14px}
+  .economy-journal .account-receipt{gap:1px}
+  .rent-bill{gap:2px}.rent-bill small{font-size:12px}
+  .return-sheet .document-heading strong{font-size:14px}
+  .shop[data-training-shift^=economy] .drawer>span{font-size:11px}
+  .shop[data-training-shift^=economy] .drawer strong{font-size:14px}
+  [data-kind=ledger] .object-head h2{font-size:18px}
+}
+
+/* Keep the paper inside the short landscape reading bay; the 44px action
+   remains full-size while sharing its row with the stamp. */
+@media(max-height:650px) and (orientation:landscape){
+  .rent-bill{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"stamp menu" "details details" "note note";align-items:center}
+  .rent-bill .rent-stamp{grid-area:stamp;font-size:13px;line-height:1.1}
+  .rent-bill .document-lines{grid-area:details}
+  .rent-bill small{grid-area:note;line-height:1.1}
+  .rent-bill [data-shift-menu]{grid-area:menu;font-size:12px}
+  .economy-accounts .ledger-page{padding:2px 3px;gap:0}
+  .economy-accounts .account-line{padding:0;line-height:1.08}
+  .economy-journal .account-line{padding:0;line-height:1.08}
+  .economy-journal .account-receipt{gap:0}
+}
+
+/* Keep the receipt title and paging on one shared line, with full tap targets. */
+.economy-journal .ledger-pages{min-width:0}
+.economy-journal .ledger-key{flex:0 0 44px}
+.economy-receipt-heading{min-width:0;flex:1;display:grid;text-align:center;justify-items:center;line-height:1.15;overflow-wrap:anywhere}
+@media(max-height:650px) and (orientation:landscape){
+  .economy-journal{padding:3px;gap:1px}
+  .economy-receipt-heading{line-height:1.05}
+  .economy-receipt-heading small{font-size:10px;letter-spacing:0}
+  .economy-receipt-heading strong{font-size:13px}
+}
+
+/* The return slip has four known/unknown fields; keep its identity together
+   and its rows within the short wall bay without concealing any information. */
+@media(max-height:650px) and (orientation:landscape){
+  .return-sheet{gap:2px;padding:3px 4px}
+  .return-sheet .document-heading{display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap}
+  .return-sheet .document-heading small{font-size:10px;line-height:1.05}
+  .return-sheet .document-heading strong{font-size:12px;line-height:1.08}
+  .return-sheet .document-lines{gap:0}
+  .return-sheet .document-lines>div{padding-block:1px}
+  .return-sheet .document-lines dd{line-height:1.08}
+}
