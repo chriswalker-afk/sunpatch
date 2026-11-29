@@ -51,7 +51,7 @@ test('insufficient funds or missing exact lot block without mutation',()=>{
  assert.strictEqual(submitPrice(poor,ids[0],answers[0]).state,poor);
  assert.equal(submitPrice(poor,ids[0],answers[0]).reason,'funds');
  const s=advanceShift(submitPrice(createShift(),ids[0],answers[0]).state,ids[0]);
- const missing={...s,lots:s.lots.map(l=>l.id==='seeds-heritage'?{...l,quantity:0}:l)};
+ const missing={...s,lots:s.lots.map(l=>l.id==='seeds-heritage'?{...l,quantity:0,costCents:0}:l)};
  const blocked=submitPrice(missing,ids[1],answers[1]);assert.equal(blocked.reason,'stock');assert.strictEqual(blocked.state,missing);
 });
 test('trust zero ends shift without mutation or further trades',()=>{

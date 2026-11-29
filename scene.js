@@ -1,5 +1,6 @@
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
+import {lotsForShelf,compostLots,quantityOf} from './inventory.js';
 import {mountCalculator} from './calculator.js';
 import {getShift,SHIFTS,rulesForShift,effectiveSkill} from './training-shifts.js';
 import {mountCustomers} from './customers.js';
@@ -17,6 +18,7 @@ let shiftPage=0;
 const triggers = [...shop.querySelectorAll('[data-preview]')];
 const byId = new Map(triggers.map(trigger => [trigger.dataset.preview, trigger]));
 let active = null;
+let lotPage=0;
 let guidePage = 'produce';
 let motion = 'system';
 let currentVisit = VISITS[0];
@@ -37,9 +39,17 @@ function rulePage() {
 }
 function describe(id) {
   if (id.startsWith('stock-')) {
-    const key = id.slice(6);
-    const item = STOCK[key], summary=stockSummary(shift,key);
-    return {kind:'stock', title:item.name, html:'<div class="stock-detail"><div class="woven-basket">'+art(key)+'</div><div class="hanging-tag">'+fact('On shelf',summary.quantity)+(currentVisit.item.document?'':fact('Base retail',dollars(item.retail)))+fact('Lots',summary.conditions)+'</div></div>'};
+    const key=id.slice(6), bin=key==='compost-only';
+    const item=bin?{name:'Compost-only bin'}:STOCK[key];
+    const lots=bin?compostLots(shift.lots):lotsForShelf(shift.lots,key);
+    lotPage=Math.min(lotPage,Math.max(0,lots.length-1));
+    const lot=lots[lotPage], training=chosen().training;
+    const total=quantityOf(lots);
+    const nav=lots.length>1?'<button type="button" class="lot-turn" data-lot-step aria-label="Inspect next lot; lot '+(lotPage+1)+' of '+lots.length+'">Lot '+(lotPage+1)+'/'+lots.length+' ›</button>':'';
+    const basket='<div class="lot-basket"><div class="woven-basket'+(bin?' compost-basket':'')+'">'+(lot?art(lot.art):'<span class="empty-basket">Empty</span>')+'</div>'+nav+'</div>';
+    const details=lot?'<strong class="lot-condition">'+lot.condition+'</strong><p class="lot-count">Lot ×'+lot.quantity+' · '+(bin?'Compost only':lot.quantity?'Saleable':'Sold out')+'</p>'+(!training?'<p class="lot-cost">Cost '+dollars(lot.costCents)+'</p>':''):'<strong class="lot-condition">'+(bin?'No damaged stock':'Out of stock')+'</strong>';
+    const tag='<div class="hanging-tag" data-lot-id="'+(lot?.id||'')+'">'+fact(bin?'Compost only':'On shelf',total)+details+'</div>';
+    return {kind:'stock',title:item.name,html:'<div class="stock-detail inventory-detail">'+basket+tag+'</div>'};
   }
   switch (id) {
     case 'policy': return {kind:'guide',title:'Price guide',html:rulePage()};
@@ -104,6 +114,7 @@ function openObject(id,{focus=true,toggle=true}={}) {
   if (active === id) { if(toggle)closeObject();else render();return; }
   closeObject({restore:false});
   active = id;
+  lotPage=0;
   if (id==='policy') guidePage='produce';
   if (id==='rent') shiftPage=Number(shift.shiftId)>=8?1:0;
   if (id==='ledger') receiptPage=Math.max(0,shift.records.length-1);
@@ -125,6 +136,10 @@ for (const trigger of triggers) {
 closeKey.addEventListener('click', () => closeObject());
 pageTurn.addEventListener('click',()=>{if(active!=='rent')return;shiftPage=1-shiftPage;render();pageTurn.focus({preventScroll:true});});
 body.addEventListener('click', event => {
+  if(event.target.closest('[data-lot-step]')&&active?.startsWith('stock-')){
+    const key=active.slice(6), lots=key==='compost-only'?compostLots(shift.lots):lotsForShelf(shift.lots,key);
+    if(lots.length>1){lotPage=(lotPage+1)%lots.length;render();body.querySelector('[data-lot-step]').focus({preventScroll:true});}return;
+  }
   const selection=event.target.closest('[data-shift-id]');
   if(selection&&active==='rent'){chooseShift(selection.dataset.shiftId);return;}
   const coach=event.target.closest('[data-coach-action]');
@@ -222,6 +237,9 @@ function sync(){
     el.setAttribute('aria-label',STOCK[key].name+', '+summary.quantity+' in stock');
     el.querySelector('.prop-tip').textContent=STOCK[key].name+' · '+summary.quantity+' on shelf';
   }
+  const bin=byId.get('stock-compost-only'), discarded=quantityOf(compostLots(shift.lots));
+  bin.querySelector('b').textContent='×'+discarded;
+  bin.setAttribute('aria-label','Compost-only bin, '+discarded+' items, not for sale');
   confirm.disabled=!ready||shift.phase!=='trading';
   price.readOnly=shift.phase!=='trading'||!ready;
   syncCoach();

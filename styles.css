@@ -332,3 +332,20 @@
   .document-no-payment{font-size:11px;line-height:1.1}
   [data-kind=document] .object-head h2{font-size:18px}
 }
+
+/* Inventory: the shelf sign doubles as a small, separate compost storage tag.
+   Inspection reuses the existing workbench instead of adding a new HUD. */
+.shelf-name{display:flex;align-items:center;gap:6px;max-width:100%;padding:2px 5px;white-space:nowrap}
+.shelf-name .shelf-title{color:inherit}
+.compost-bin{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:44px;min-width:44px;padding:3px 6px;background:#d6d19f;color:#394d38;border:1px solid #4d6247;border-bottom-width:3px;border-radius:4px;font:700 clamp(11px,.9vw,15px)/1.1 system-ui,sans-serif}
+.compost-bin b{font-variant-numeric:tabular-nums}
+.inventory-detail .lot-basket{min-width:0;display:grid;justify-items:center;gap:5px}
+.inventory-detail .woven-basket{width:min(100%,150px)}
+.compost-basket{background:repeating-linear-gradient(90deg,#668060 0 5px,#91a078 6px 11px);border-color:#526747}
+.empty-basket{color:#fff0cc;font-weight:700;font-size:14px}
+.lot-turn{min-width:0;width:100%;max-width:150px;min-height:44px;border:1px solid #947046;border-bottom-width:3px;border-radius:4px;background:#f6e5b9;color:#59412c;font:700 14px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.inventory-detail .hanging-tag{gap:5px;line-height:1.15}
+.lot-condition{font-size:clamp(14px,1.25vw,19px);color:#58412d;overflow-wrap:anywhere}
+.object-body .lot-count,.object-body .lot-cost{font-size:clamp(12px,1vw,16px);line-height:1.15;color:#4a5339;font-weight:650;overflow-wrap:anywhere}
+@media(max-width:1100px){.shelf-name{gap:3px;padding-inline:3px}.shelf-title{font-size:13px}.compost-bin{padding-inline:4px}}
+@media(max-height:650px) and (orientation:landscape){.inventory-detail .woven-basket{width:min(100%,70px)}.inventory-detail .lot-basket{gap:2px}.inventory-detail .hanging-tag{gap:3px}.lot-turn{font-size:12px}.lot-condition{font-size:14px}}

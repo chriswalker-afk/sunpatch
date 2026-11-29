@@ -2,7 +2,7 @@ import {VISITS,dollars} from './visits.js';
 import {documentView} from './visit-pricing.js';
 
 const href = id => 'assets/objects.svg#'+id;
-const stockKey = v => v.item.stockKey || ({'milo-apple':'apple','nia-spade':'spade','rafi-carrot':'carrot'}[v.id]||'seeds');
+const stockKey = v => v.item.stockKey;
 export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=()=>{},onReplay=()=>{}}={}) {
   const stage = shop.querySelector('.window');
   const portrait = stage.querySelector('.customer');
@@ -174,7 +174,9 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       const item=trayArt.cloneNode(true);item.style.visibility='';item.classList.add('handoff-art');
       const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent=String.fromCharCode(36);
       // Damaged apple is placed in compost storage, not onto fresh stock.
-      const destination=['insect-damage','insect'].includes(visit().item.policy)?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
+      const compostOnly=visit().item.stock?.available===false||['insect-damage','insect'].includes(visit().item.policy);
+      const bin=shop.querySelector('[data-preview=stock-compost-only]').getBoundingClientRect();
+      const destination=compostOnly?{x:bin.left+bin.width*.5,y:bin.top+bin.height*.5}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
       try {
         if(visit().item.direction==='record')await fly(item,from,person,Math.min(a.width,a.height,80));
         else await Promise.all([fly(item,from,visit().item.document?person:buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]);

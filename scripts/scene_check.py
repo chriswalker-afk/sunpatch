@@ -531,6 +531,7 @@ try:
                         assert page.locator('.item-ticket').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
                         open_prop(page,'stock-apple')
                         assert page.locator('.hanging-tag').get_by_text('Base retail',exact=True).count()==0
+                        assert page.locator('.lot-cost').count()==0
                         page.locator('.object-close').click()
                         open_prop(page,'item')
                         assert page.locator('.document-target dd').inner_text()=='?'
@@ -609,6 +610,85 @@ try:
             assert page.locator('.drawer strong').inner_text()=='$100.00'
             assert page.locator('.ticket-price small').inner_text()=='Base'
             print(f"PASS five advanced training shifts, no premature answers, record-only, completion and replay {width}x{height}")
+        # Live inventory, individual lots, separation of compost and saleable stock.
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.wait_for_function("!document.querySelector('.confirm').disabled")
+            def count_stock(key):
+                return page.locator('[data-preview=stock-'+key+'] b').inner_text()
+            def inventory_shot(name):
+                panel=page.locator('#object-workbench')
+                assert panel.evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1"), (width,height,name)
+                assert panel.locator('.inventory-detail,.hanging-tag,.lot-basket').evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"), (width,height,name)
+                assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
+                page.screenshot(path=str(OUT/f"{width}x{height}-inventory-{name}.png"),animations="disabled")
+            def inspect(key,lotid,name):
+                open_prop(page,'stock-'+key)
+                assert page.locator('.hanging-tag').get_attribute('data-lot-id')==lotid
+                inventory_shot(name)
+            def close_stock():
+                page.locator('.object-close').click()
+            def trade(amount):
+                page.locator('#price').fill(amount)
+                page.locator('.confirm').click()
+                assert page.locator('.shop').get_attribute('data-shift')=='settled'
+                assert page.locator('.confirm').is_disabled()
+            def next_trade():
+                page.locator('.talk-next').click()
+                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            assert count_stock('apple')=='×8' and count_stock('compost-only')=='×0'
+            inspect('seeds','seeds-standard','seeds-standard')
+            page.locator('[data-lot-step]').click()
+            assert page.locator('.hanging-tag').get_attribute('data-lot-id')=='seeds-heritage'
+            inventory_shot('seeds-heritage')
+            close_stock()
+            page.locator('#price').fill('1')
+            page.locator('.confirm').click()
+            assert count_stock('apple')=='×8' and count_stock('compost-only')=='×0'
+            close_stock()
+            trade('2.50')
+            assert count_stock('apple')=='×8' and count_stock('compost-only')=='×1' and count_stock('compost')=='×3'
+            page.locator('#price').press('Enter')
+            assert count_stock('compost-only')=='×1'
+            inspect('compost-only','acquired-milo-apple','compost-only')
+            assert page.locator('.lot-count').inner_text()=='Lot ×1 · Compost only'
+            assert page.locator('.lot-cost').inner_text()=='Cost $2.50'
+            close_stock()
+            inspect('apple','apple-fresh','fresh-apples')
+            assert page.locator('[data-lot-step]').count()==0
+            close_stock()
+            next_trade()
+            trade('7.50')
+            assert count_stock('seeds')=='×4'
+            inspect('seeds','seeds-standard','seeds-after-sale')
+            page.locator('[data-lot-step]').click()
+            assert page.locator('.lot-count').inner_text()=='Lot ×0 · Sold out'
+            inventory_shot('sold-out')
+            close_stock()
+            next_trade()
+            trade('18.00')
+            assert count_stock('spade')=='×3'
+            inspect('spade','spade-new','spade-new')
+            page.locator('[data-lot-step]').click()
+            assert page.locator('.hanging-tag').get_attribute('data-lot-id')=='acquired-nia-spade'
+            assert page.locator('.lot-cost').inner_text()=='Cost $18.00'
+            inventory_shot('spade-repaired')
+            close_stock()
+            next_trade()
+            trade('2.40')
+            assert count_stock('carrot')=='×7'
+            inspect('carrot','carrot-fresh','carrot-fresh')
+            page.locator('[data-lot-step]').click()
+            assert page.locator('.hanging-tag').get_attribute('data-lot-id')=='acquired-rafi-carrot'
+            inventory_shot('carrot-organic')
+            close_stock()
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
+            page.locator('.talk-next').click()
+            page.wait_for_function("!document.querySelector('.confirm').disabled")
+            assert count_stock('compost-only')=='×0' and count_stock('seeds')=='×5'
+            print(f"PASS inventory separation, lot inspection, live quantities, duplicate protection and replay {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
@@ -678,6 +758,13 @@ try:
         touch.locator('.confirm').tap()
         assert touch.locator('.drawer strong').inner_text()=='$97.50'
         assert touch.locator('.confirm').is_disabled()
+        touch.locator('[data-preview=stock-compost-only]').tap()
+        assert touch.locator('.lot-count').inner_text()=='Lot ×1 · Compost only'
+        touch.locator('.object-close').tap()
+        touch.locator('[data-preview=stock-seeds]').tap()
+        touch.locator('[data-lot-step]').tap()
+        assert touch.locator('.hanging-tag').get_attribute('data-lot-id')=='seeds-heritage'
+        touch.locator('.object-close').tap()
         touch.locator('.talk-next').tap()
         touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
         touch.locator('[data-preview=rent]').tap()
