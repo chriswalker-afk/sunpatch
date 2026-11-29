@@ -1,4 +1,5 @@
 import {VISITS,dollars} from './visits.js';
+import {documentView} from './visit-pricing.js';
 
 const href = id => 'assets/objects.svg#'+id;
 const stockKey = v => v.item.stockKey || ({'milo-apple':'apple','nia-spade':'spade','rafi-carrot':'carrot'}[v.id]||'seeds');
@@ -47,19 +48,27 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
   }
   function showVisit({clearDraft=false}={}) {
     outcome=null;finished=false;portrait.style.visibility='';trayArt.style.visibility='';
-    const v=visit(), i=v.item, action=i.direction==='buy'?'Pay customer':'Charge customer';
+    const v=visit(), i=v.item, doc=documentView(v),action=doc?doc.action:i.direction==='buy'?'Pay customer':'Charge customer';
     stage.querySelector('#customer-name').textContent=v.customer.name;
     stage.querySelector('#customer-role').textContent=v.customer.role;
     speech.setAttribute('aria-label',v.customer.name+', '+v.customer.role);
     trayArt.querySelector('use').setAttribute('href',href(i.art));
-    inspection.setAttribute('aria-label','Inspect '+i.name+', '+i.condition+', base '+(i.direction==='buy'?'purchase':'retail')+' value '+dollars(i.baseCents));
+    if(doc){
+      shop.dataset.document=doc.kind;
+      inspection.setAttribute('aria-label','Inspect '+doc.heading+', '+i.name+', '+doc.condition+', '+doc.givenLabel+' '+doc.givenValue+', rate '+doc.rate+', find '+doc.targetLabel+(doc.record?', no payment':''));
+    }else{
+      delete shop.dataset.document;
+      inspection.setAttribute('aria-label','Inspect '+i.name+', '+i.condition+', base '+(i.direction==='buy'?'purchase':'retail')+' value '+dollars(i.baseCents));
+    }
     shop.querySelector('#item-name').textContent=i.name;
-    shop.querySelector('#item-direction').textContent='· '+i.direction;
-    shop.querySelector('#item-base').textContent=dollars(i.baseCents);
-    shop.querySelector('.item-ticket .condition').textContent=i.condition;
+    shop.querySelector('#item-direction').textContent='· '+(doc?doc.kind:i.direction);
+    shop.querySelector('.ticket-price small').textContent=doc?doc.givenLabel:'Base';
+    shop.querySelector('#item-base').textContent=doc?doc.givenValue:dollars(i.baseCents);
+    shop.querySelector('.item-ticket .condition').textContent=doc?doc.condition+' · '+doc.rate:i.condition;
     shop.querySelector('#receipt-item').textContent=i.direction.toUpperCase()+' · '+i.name.toUpperCase();
     shop.querySelector('#price-label').textContent=action;
-    input.setAttribute('aria-label',i.direction==='buy'?'Amount to pay customer in dollars':'Amount to charge customer in dollars');
+    input.setAttribute('aria-label',doc?doc.action+' in dollars':i.direction==='buy'?'Amount to pay customer in dollars':'Amount to charge customer in dollars');
+    shop.querySelector('.confirm').setAttribute('aria-label',doc?.record?'Confirm original price record':'Confirm price');
     if(clearDraft) input.value='';
     updateBeat();
     onVisitChange(v);
@@ -69,7 +78,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     // requested stock on the tray. Motion is decorative; the ticket is authoritative.
     if(!motionOK()) return;
     const a=trayArt.getBoundingClientRect(), p=portrait.getBoundingClientRect();
-    const start=visit().item.direction==='buy'
+    const start=visit().item.document||visit().item.direction==='buy'
       ? {x:p.left+p.width*.50,y:p.top+p.height*.82}
       : (()=>{const s=shop.querySelector('[data-preview=stock-'+stockKey(visit())+']').getBoundingClientRect();return {x:s.left+s.width*.5,y:s.top+s.height*.5};})();
     if(!a.width||!a.height) return;
@@ -166,7 +175,10 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent=String.fromCharCode(36);
       // Damaged apple is placed in compost storage, not onto fresh stock.
       const destination=['insect-damage','insect'].includes(visit().item.policy)?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
-      try { await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]); }
+      try {
+        if(visit().item.direction==='record')await fly(item,from,person,Math.min(a.width,a.height,80));
+        else await Promise.all([fly(item,from,visit().item.document?person:buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]);
+      }
       finally { busy=false;updateBeat(); }
     }
   };
