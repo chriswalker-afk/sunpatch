@@ -105,7 +105,9 @@ body.addEventListener('click', event => {
   }
 });
 document.addEventListener('click', event => {
-  if (!active || event.target.closest('#object-workbench,[data-preview],[data-core="calculator"],[data-core="register"],[data-core="inspection"]')) return;
+  // A tab/settings action can re-render its DOM before the event reaches document.
+  // Use the original propagation path rather than the now-detached target.
+  if (!active || event.composedPath().some(node => node instanceof Element && node.matches('#object-workbench,[data-preview],[data-core="calculator"],[data-core="register"],[data-core="inspection"]'))) return;
   closeObject();
 });
 document.addEventListener('keydown', event => {
