@@ -7,6 +7,14 @@ on:
 permissions:
   contents: read
 jobs:
+  mathematics:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
   build:
     runs-on: ubuntu-24.04
     steps:

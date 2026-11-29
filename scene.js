@@ -1,3 +1,4 @@
+import {guideRules} from './pricing-policies.js';
 import {mountCustomers} from './customers.js';
 import {VISITS,dollars} from './visits.js';
 // PR03: one non-modal object at a time; customer visits drive the inspection details.
@@ -25,10 +26,7 @@ const catalogue = {
   spade: { name: 'Spades', quantity: 2, sell: '30.00', condition: 'New' },
   compost: { name: 'Compost', quantity: 3, sell: '9.00', condition: 'Sealed' },
 };
-const rules = {
-  produce: [['Insect damage', '−50%', 'down'], ['Certified organic', '+20%', 'up'], ['Reduced freshness', '−30%', 'down']],
-  supplies: [['Heritage seeds', '+25%', 'up'], ['Damaged equipment', '−15%', 'down'], ['Refurbished equipment', '−10%', 'down']],
-};
+const rules = guideRules();
 const art = id => '<svg class="art detail-art" aria-hidden="true" focusable="false"><use href="assets/objects.svg#'+id+'"/></svg>';
 const fact = (label, value) => '<div class="detail-fact"><span>'+label+'</span><strong>'+value+'</strong></div>';
 const paper = (label, value, note) => '<div class="notice-detail"><span>'+label+'</span><strong>'+value+'</strong><p>'+note+'</p></div>';
