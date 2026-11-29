@@ -359,6 +359,70 @@ try:
             assert page.locator('[data-coach-target=true]').count()==0
             assert page.locator('.drawer strong').inner_text()=='$105.00'
             print(f"PASS Sprig walkthrough, calculator retry, fading and pause {width}x{height}")
+        # All training shifts accessible independently, real correct submissions,
+        # no economy gating, and visible selection/guide/score at five sizes.
+        training_answers=[['2.40','7.50','4.80','8.80','10.00','3.30'],
+                          ['2.50','18.00','4.20','1.75','27.00','2.80'],
+                          ['2.82','9.90','9.40','13.50','16.20','4.05'],
+                          ['5.50','19.80','4.44','11.88','29.70','7.03']]
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            for skill in [4,1,3,2]:
+                open_prop(page,'rent')
+                assert page.locator('.shift-card').count()==5
+                assert page.locator('.shift-picker').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
+                assert page.locator('#object-workbench').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
+                assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
+                for button in page.locator('.shift-card').all():
+                    box=button.bounding_box()
+                    assert box['height']>=44 and box['width']>=44,(width,height,box)
+                if skill==4:
+                    page.screenshot(path=str(OUT/f"{width}x{height}-training-selector.png"),animations="disabled")
+                page.locator('[data-shift-id="'+str(skill)+'"]').click()
+                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+                assert page.locator('.shop').get_attribute('data-training-shift')==str(skill)
+                assert page.locator('.drawer strong').inner_text()=='0/6'
+                assert page.locator('#price').input_value()==''
+                open_prop(page,'policy')
+                rate=['+20%','−50%','+17.5%','−12%'][skill-1]
+                assert page.locator('.rule-list').get_by_text(rate,exact=True).is_visible()
+                page.locator('.object-close').click()
+                for j,answer in enumerate(training_answers[skill-1]):
+                    check_dialogue(page,width,height)
+                    assert page.locator('.drawer strong').inner_text()==str(j)+'/6'
+                    if j==0:
+                        page.screenshot(path=str(OUT/f"{width}x{height}-training-{skill}.png"),animations="disabled")
+                        if skill==4:
+                            for k in range(9):
+                                page.locator('#price').fill(str(100+k))
+                                page.locator('.confirm').click()
+                            assert page.locator('.shop').get_attribute('data-shift')=='trading'
+                            assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 0 percent'
+                            page.screenshot(path=str(OUT/f"{width}x{height}-training-correction.png"),animations="disabled")
+                    page.locator('#price').fill(answer)
+                    page.locator('.confirm').click()
+                    assert page.locator('.shop').get_attribute('data-shift')=='settled'
+                    assert page.locator('.drawer strong').inner_text()==str(j+1)+'/6'
+                    page.locator('.talk-next').click()
+                    if j<5:
+                        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+                    else:
+                        page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
+                assert page.locator('#object-workbench').get_attribute('data-kind')=='ledger'
+                assert page.locator('.ledger-page').first.get_by_text('5/6' if skill==4 else '6/6',exact=True).count()>=1
+                assert page.locator('.drawer strong').inner_text()=='6/6'
+                page.screenshot(path=str(OUT/f"{width}x{height}-training-{skill}-complete.png"),animations="disabled")
+                page.locator('.object-close').click()
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            assert page.locator('.shop').get_attribute('data-training-shift')=='2'
+            assert page.locator('.drawer strong').inner_text()=='0/6'
+            open_prop(page,'rent')
+            page.locator('[data-shift-id=practice]').click()
+            page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            print(f"PASS four independent training shifts, completion and replay {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")

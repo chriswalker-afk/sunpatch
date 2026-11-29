@@ -1,6 +1,7 @@
 import {VISITS,dollars} from './visits.js';
 
 const href = id => 'assets/objects.svg#'+id;
+const stockKey = v => v.item.stockKey || ({'milo-apple':'apple','nia-spade':'spade','rafi-carrot':'carrot'}[v.id]||'seeds');
 export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=()=>{},onReplay=()=>{}}={}) {
   const stage = shop.querySelector('.window');
   const portrait = stage.querySelector('.customer');
@@ -13,8 +14,8 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
   const input = shop.querySelector('#price');
   const flightLayer = shop.querySelector('#handoff-layer');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let visitIndex=0, beat=0, busy=false, animations=new Set(), outcome=null, finished=false;
-  const visit = () => VISITS[visitIndex];
+  let visits=VISITS, visitIndex=0, beat=0, busy=false, animations=new Set(), outcome=null, finished=false;
+  const visit = () => visits[visitIndex];
   const motionOK = () => !reduced.matches && shop.dataset.motion!=='reduced' && shop.getClientRects().length>0;
   function cancelAnimations() { for (const a of animations) a.cancel(); }
   reduced.addEventListener('change',cancelAnimations);
@@ -40,8 +41,8 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     prev.setAttribute('aria-disabled',String(busy||bell||(!outcome&&beat===0)));
     next.setAttribute('aria-disabled',String(busy||(!bell&&last&&!outcome)));
     next.dataset.last=String(bell||last);
-    next.querySelector('.talk-bell span').textContent=finished||failed?'Replay':settled&&visitIndex===VISITS.length-1?'Close':settled?'Next':last?'Trade':'Next';
-    const label=finished||failed?'Replay practice shift':settled?(visitIndex===VISITS.length-1?'Close practice shift':'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
+    next.querySelector('.talk-bell span').textContent=finished||failed?'Replay':settled&&visitIndex===visits.length-1?'Close':settled?'Next':last?'Trade':'Next';
+    const label=finished||failed?'Replay practice shift':settled?(visitIndex===visits.length-1?'Close practice shift':'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
     next.setAttribute('aria-label',label);next.title=label;
   }
   function showVisit({clearDraft=false}={}) {
@@ -70,7 +71,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     const a=trayArt.getBoundingClientRect(), p=portrait.getBoundingClientRect();
     const start=visit().item.direction==='buy'
       ? {x:p.left+p.width*.50,y:p.top+p.height*.82}
-      : (()=>{const s=shop.querySelector('[data-preview=stock-seeds]').getBoundingClientRect();return {x:s.left+s.width*.5,y:s.top+s.height*.5};})();
+      : (()=>{const s=shop.querySelector('[data-preview=stock-'+stockKey(visit())+']').getBoundingClientRect();return {x:s.left+s.width*.5,y:s.top+s.height*.5};})();
     if(!a.width||!a.height) return;
     const size=Math.min(a.width,a.height,95);
     const end={x:a.left+a.width/2,y:a.top+a.height/2};
@@ -135,6 +136,14 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
   }else{stage.dataset.phase='ready';onReady(true);}
   return {
     currentVisit:visit,
+    canSwitch(){return !busy;},
+    switchVisits(nextVisits){
+      if(busy||!Array.isArray(nextVisits)||!nextVisits.length)return false;
+      cancelAnimations();busy=true;onReady(false);visits=nextVisits;visitIndex=0;beat=0;
+      showVisit({clearDraft:true});updateBeat();
+      void arrive().then(()=>{busy=false;updateBeat();onReady(true);});
+      return true;
+    },
     react(value){outcome=value;updateBeat();void animate(portrait,[{transform:'none'},{transform:'rotate('+(value.kind==='correct'?1.2:-1.2)+'deg) translateY(-1%)'},{transform:'none'}],{duration:240,easing:'ease-in-out'});},
     clearReaction(){if(outcome?.kind==='incorrect'){outcome=null;updateBeat();}},
     async exchange(buying){
@@ -142,7 +151,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       // No state mutation here; settlement has already committed.
       const a=trayArt.getBoundingClientRect(),p=portrait.getBoundingClientRect(),drawer=shop.querySelector('.drawer').getBoundingClientRect(),rect=shop.getBoundingClientRect();
       const from={x:a.left+a.width/2,y:a.top+a.height/2};
-      const shelf=shop.querySelector('[data-preview=stock-'+({ 'milo-apple':'apple','nia-spade':'spade','rafi-carrot':'carrot'}[visit().id]||'seeds')+']').getBoundingClientRect();
+      const shelf=shop.querySelector('[data-preview=stock-'+stockKey(visit())+']').getBoundingClientRect();
       const person={x:p.left+p.width*.5,y:p.top+p.height*.82};
       const till={x:drawer.left+drawer.width/2,y:drawer.top+drawer.height/2};
       trayArt.style.visibility='hidden';
@@ -156,7 +165,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       const item=trayArt.cloneNode(true);item.style.visibility='';item.classList.add('handoff-art');
       const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent=String.fromCharCode(36);
       // Damaged apple is placed in compost storage, not onto fresh stock.
-      const destination=visit().id==='milo-apple'?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
+      const destination=visit().item.policy==='insect-damage'?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
       try { await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]); }
       finally { busy=false;updateBeat(); }
     }

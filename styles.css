@@ -274,3 +274,16 @@
 .shop[data-motion=reduced] .sprig .art{animation:none!important}
 @media(max-height:650px) and (orientation:landscape){.coach-note{gap:3px}.coach-message{grid-template-columns:27px minmax(0,1fr);gap:4px}.coach-message .detail-art{max-height:39px}.coach-message small{font-size:11px}.coach-message p{font-size:15px;line-height:1.13}.coach-formula{font-size:15px;line-height:1.15;padding:3px}.coach-actions{gap:3px}.coach-actions button{font-size:13px;padding:3px 4px}}
 @media(max-height:440px) and (orientation:landscape){.object-workbench[data-kind=coach]{padding:4px;gap:2px}.coach-message{grid-template-columns:minmax(0,1fr)}.coach-message .detail-art{display:none}.coach-message small{display:none}.coach-message p{font-size:15px;line-height:1.15}.coach-formula{font-size:14px;padding:2px 3px}.coach-actions button{font-size:13px}.coach-tag{padding:1px 3px;font-size:11px}[data-coach-target=true]{outline-offset:0;box-shadow:0 0 0 3px #f8db8050!important}}
+
+/* PR07: the wall notice opens a compact apprentice's shift card. */
+.object-workbench[data-kind=shifts]{background:linear-gradient(115deg,#f9ebc6,#e4cda0);border:2px solid #9a7a4c;box-shadow:3px 4px 0 #9d794c,0 5px 10px #4e332d55}
+.shift-picker{display:grid;gap:7px;min-width:0}
+.shift-picker>p{font-size:14px;color:#685235;line-height:1.15}
+.shift-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.shift-card{min-width:0;min-height:54px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:1px solid #9e8b62;border-bottom:3px solid #9c8359;border-radius:6px;background:linear-gradient(#f9e8bd,#e5cfa0);color:#523e2d;font:700 13px/1.13 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.shift-card b{font:700 21px/1 Georgia,serif;color:#45654a}
+.shift-card[aria-pressed=true]{background:linear-gradient(#d1dcaa,#a0b880);border-color:#6b8256}
+.shift-card:focus-visible{outline:3px solid #365b43;outline-offset:1px}
+.shift-card:hover{filter:brightness(1.06)}
+@media(max-height:650px) and (orientation:landscape){.shift-picker{gap:3px}.shift-picker>p{font-size:12px}.shift-options{gap:3px}.shift-card{min-height:44px;padding:2px;font-size:12px}.shift-card b{font-size:17px}}
+@media(max-height:440px) and (orientation:landscape){.object-workbench[data-kind=shifts]{padding:4px;gap:2px}.shift-picker>p{font-size:12px}.shift-card{min-height:44px}.shift-options{gap:2px}}

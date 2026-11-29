@@ -16,3 +16,6 @@ Run `python scripts/build.py` and `python -m http.server 8000 --directory dist`.
 
 ### PR06: Sprig's guided tutorials
 Click Sprig for an optional walkthrough. The first trade is fully guided; later visits fade towards independent work. Guidance never blocks trading or fills the till. See [PR06 design and QA](docs/PR06.md).
+
+### PR07: training shifts 1–4
+Click the wall practice notice to choose any of four independently accessible, six-customer percentage shifts, or return to the original practice. Training trades are simulated (no rent, cash or stock constraints), with first-attempt accuracy and completion in the ledger. A selection starts a fresh shift. See [PR07](docs/PR07.md).
