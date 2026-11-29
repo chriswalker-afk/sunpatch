@@ -201,3 +201,43 @@
 
 /* Portraits must rest on the shop sill rather than vertically centre in a narrow window. */
 @media(min-height:651px) and (max-width:1100px) and (orientation:landscape){.backwall[data-expanded] .customer{left:24%;width:74%;height:91%}}
+
+/* PR05: physical calculator keys and printed receipt; no additional toolbar. */
+.keys button{display:grid;place-items:center;min-width:0;min-height:0;padding:0;border:1px solid #887756;border-bottom:3px solid #8d7e60;border-radius:7px;background:linear-gradient(#fff1cf,#e2cf9e);color:#443c31;font-size:clamp(17px,2.8dvh,29px);font-weight:750;box-shadow:0 1px 2px #624e3b35;cursor:pointer;touch-action:manipulation}
+.keys button.operator{background:linear-gradient(#93a97a,#65855f);border-color:#4e6b50;color:#fff4da}
+.keys button.equal{background:linear-gradient(#d9aa68,#b98650);border-color:#946c43;color:#3b3225}
+.keys button.pending{box-shadow:inset 0 0 0 2px #ffe5a5;background:#486b50}
+.keys button:active,.calc-small:active{transform:translateY(1px);border-bottom-width:1px}
+.keys button:focus-visible,.calc-small:focus-visible,.calc-screen:focus-visible,.confirm:focus-visible,.ledger-key:focus-visible{outline:3px solid #375d3e;outline-offset:1px}
+.calc-top{justify-content:flex-end;gap:4px}
+.calc-top .solar-cells{margin-right:auto}
+.calc-small{min-width:36px;height:30px;border:1px solid #796b51;border-bottom:3px solid #796b51;background:#eddbad;border-radius:5px;font-weight:800;cursor:pointer;touch-action:manipulation}
+.calc-screen{gap:3px;min-width:0;font-size:clamp(17px,2.6dvh,34px);letter-spacing:0}
+.calc-value{min-width:0;overflow-wrap:anywhere;line-height:1}
+.calc-approx{font-size:.75em}.calc-approx[hidden]{display:none}
+.calculator[data-error=true] .calc-value{font-size:clamp(15px,1.7vw,22px);color:#873f30}
+.confirm:not(:disabled){cursor:pointer;background:linear-gradient(#b4d28b,#71965b)}
+.confirm:not(:disabled):active{transform:translateY(1px)}
+.register-display input[aria-invalid=true]{box-shadow:inset 0 -2px #a04e37}
+.receipt-status{display:none;font-weight:800;line-height:1.1;font-size:clamp(12px,1.05vw,16px)}
+.register[data-receipt=invalid] .receipt-status,.register[data-receipt=wrong] .receipt-status,.register[data-receipt=paid] .receipt-status{display:block}
+.register[data-receipt=invalid] .receipt-status,.register[data-receipt=wrong] .receipt-status{color:#8c4431}
+.register[data-receipt=paid] .receipt-status{color:#365b43;border:1px solid #6c8a56;justify-self:start;padding:2px 6px;border-radius:3px;transform:rotate(-2deg);letter-spacing:.04em}
+.register[data-receipt=paid] .register-display{background:#dce6b9}
+.register[data-receipt=paid] .confirm{opacity:.65}
+.object-workbench[data-kind=working]{background:linear-gradient(120deg,#fff1cc,#e9d6a4);border:2px solid #9a8051}
+.working-note{display:grid;gap:7px;min-width:0;padding:7px;background:#fff8df;border:1px solid #bcaa7a;border-radius:5px;box-shadow:2px 3px 0 #b6a16d}
+.working-note small{font-weight:700;color:#6b5637;font-size:13px}
+.working-note p{font-size:clamp(16px,1.3vw,22px);font-weight:700;font-variant-numeric:tabular-nums;color:#36553d;overflow-wrap:break-word}
+.working-note p+p{border-top:1px dashed #bba779;padding-top:5px}
+.ledger-pages{display:flex;gap:3px;align-items:center}
+.ledger-key{width:44px;height:44px;padding:0;border:1px solid #a28d60;border-bottom-width:3px;background:#e4cea0;border-radius:5px;font:700 25px Georgia,serif;color:#5b4932;cursor:pointer}
+.ledger-key:disabled{opacity:.4;cursor:default}
+.ledger-delta{white-space:nowrap}
+.plant[data-health=struggling] .art{filter:sepia(.5) saturate(.75) drop-shadow(0 4px 3px #68452e66)}
+.plant[data-health=critical] .art{filter:sepia(.85) saturate(.5) drop-shadow(0 4px 3px #68452e66);transform:scaleY(.88);transform-origin:bottom}
+.handoff-coin{position:absolute;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#ffe4a1,#c99548);border:2px solid #9c713b;box-shadow:0 2px 4px #61412655;color:#79582e;font-weight:800;font-size:18px}
+.rent-paper strong{font-size:clamp(18px,1.6vw,26px);white-space:nowrap}
+@media(min-height:750px){.calc-small{height:40px;min-width:44px}}
+@media(max-height:650px) and (orientation:landscape){.calc-small{height:26px;min-width:34px;font-size:14px}.keys button{font-size:17px;border-radius:4px;border-bottom-width:2px}.calc-screen{font-size:18px}.working-note{gap:4px;padding:5px}.working-note p{font-size:16px;line-height:1.15}.working-note p+p{padding-top:3px}.ledger-key{width:44px;height:44px}.register .receipt-status{font-size:12px}.rent-paper strong{font-size:15px}}
+@media(max-height:440px) and (orientation:landscape){.calculator{grid-template-rows:26px 28px minmax(0,1fr)}.register[data-receipt=wrong],.register[data-receipt=invalid],.register[data-receipt=paid]{gap:2px}.register .receipt-status{padding:1px 3px;font-size:12px}.register .receipt{gap:1px}.object-workbench[data-kind=working]{padding:5px;gap:3px}.working-note p{font-size:16px}.ledger-page .ledger-pages{gap:2px}.ledger-page{padding:4px 3px}.rent-paper{gap:1px 3px}.rent-paper strong{font-size:13px}}

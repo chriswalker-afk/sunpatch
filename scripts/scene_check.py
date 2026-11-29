@@ -163,7 +163,8 @@ try:
             assert target.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            for name,item,base,condition,action in expected:
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            for index,(name,item,base,condition,action) in enumerate(expected):
                 assert page.locator('.window').get_attribute('data-customer')==name
                 assert page.locator('.window').get_attribute('data-phase')=='ready'
                 assert page.locator('#item-name').inner_text()==item
@@ -191,21 +192,100 @@ try:
                 assert page.locator('.talk-next').get_attribute('data-last')=='true'
                 assert page.locator('.window').get_attribute('data-beat')=='2'
                 check_dialogue(page,width,height)
+                assert page.locator('.talk-next').get_attribute('aria-disabled')=='true'
                 page.locator('.talk-next').click()
-                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-                assert page.locator('#price').input_value()==''
-                assert page.locator('#object-workbench').is_visible()
+                assert page.locator('.window').get_attribute('data-customer')==name
                 page.locator('.object-close').click()
-            print(f"PASS customer cast and dialogue {width}x{height}")
-        assert page.locator('.window').get_attribute('data-customer')=='milo'
+                page.locator('#price').fill(['2.50','7.50','18.00','2.40'][index])
+                page.locator('.confirm').click()
+                assert page.locator('.shop').get_attribute('data-shift')=='settled'
+                assert page.locator('.confirm').is_disabled()
+                assert page.locator('.drawer strong').inner_text()==['$97.50','$105.00','$87.00','$84.60'][index]
+                check_dialogue(page,width,height)
+                page.screenshot(path=str(OUT/f"{width}x{height}-paid-{name}.png"),animations="disabled")
+                page.locator('.talk-next').click()
+                if index<3:
+                    page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
+                    assert page.locator('#price').input_value()==''
+                else:
+                    page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
+            assert page.locator('.drawer strong').inner_text()=='$84.60'
+            open_prop(page,'ledger')
+            assert page.locator('.journal').get_by_text('Carrot',exact=True).is_visible()
+            page.locator('[data-receipt="-1"]').click()
+            assert page.locator('.journal').get_by_text('Spade',exact=True).is_visible()
+            page.screenshot(path=str(OUT/f"{width}x{height}-ledger-paid.png"),animations="disabled")
+            page.locator('.object-close').click()
+            page.locator('.talk-next').click()
+            page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            assert page.locator('.window').get_attribute('data-customer')=='milo'
+            print(f"PASS customer cast, real trades, ledger and replay {width}x{height}")
+        # Dedicated mistake, correction, calculator and ledger layouts at each size.
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            calc=page.locator('.calculator')
+            for key in ['5','*','0','.','5','=']:
+                calc.locator('[data-calc="'+key+'"]').click()
+            assert calc.locator('.calc-value').inner_text()=='2.5'
+            assert page.locator('#price').input_value()==''
+            calc.locator('.calc-screen').focus()
+            page.keyboard.press('Delete')
+            page.keyboard.type('1/3')
+            page.keyboard.press('Enter')
+            assert calc.locator('.calc-approx').is_visible()
+            assert calc.locator('.calc-value').inner_text()=='0.3333333333'
+            page.keyboard.type('*3')
+            page.keyboard.press('Enter')
+            assert calc.locator('.calc-value').inner_text()=='1'
+            for key in calc.locator('[data-calc]').all():
+                b=key.bounding_box()
+                assert b["width"]>=24 and b["height"]>=24, (width,height,b)
+            page.locator('#price').fill('2.500')
+            page.locator('.confirm').click()
+            assert page.locator('#receipt-status').inner_text()=='Use two decimal places.'
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
+            page.locator('#price').fill('2.00')
+            page.locator('#price').press('Enter')
+            assert page.locator('.window').get_attribute('data-outcome')=='incorrect'
+            assert page.locator('.window').get_attribute('data-expression')=='milo-concerned'
+            assert page.locator('#object-workbench').get_attribute('data-kind')=='working'
+            assert '$2.50' in page.locator('.working-note').inner_text()
+            assert page.locator('#price').evaluate("(n)=>document.activeElement===n")
+            assert page.locator('.drawer strong').inner_text()=='$100.00'
+            assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 70 percent'
+            page.locator('.confirm').click()
+            assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 70 percent'
+            assert page.locator('#price').input_value()=='2.00'
+            assert page.locator('#object-workbench').evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1"), (width,height,"working overflow")
+            assert page.locator('.working-note').evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1")
+            check_dialogue(page,width,height)
+            till=page.locator('.register').bounding_box()
+            counter=page.locator('.counter').bounding_box()
+            assert till["y"]>=counter["y"]-1, (width,height,till,counter)
+            page.screenshot(path=str(OUT/f"{width}x{height}-mistake.png"),animations="disabled")
+            page.locator('#price').fill('2.50')
+            page.locator('#price').press('Enter')
+            assert page.locator('#receipt-status').inner_text()=='PAID'
+            assert page.locator('.drawer strong').inner_text()=='$97.50'
+            assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 72 percent'
+            assert page.locator('[data-preview=stock-apple] .stock-tag b').inner_text()=='×8'
+            page.locator('#price').press('Enter')
+            assert page.locator('.drawer strong').inner_text()=='$97.50'
+            page.screenshot(path=str(OUT/f"{width}x{height}-corrected.png"),animations="disabled")
+            print(f"PASS calculator, invalid input, mistake and correction {width}x{height}")
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
-        # departure, and resize cancellation to run. No fake financial settlement.
+        # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
         animated.goto(f"http://127.0.0.1:{server.server_port}/")
         animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
         animated.locator('.talk-next').click()
         animated.locator('.talk-next').click()
-        animated.locator('#price').fill('7.00')
+        animated.locator('#price').fill('2.50')
+        animated.locator('.confirm').click()
+        assert animated.locator('.drawer strong').inner_text()=='$97.50'
         animated.locator('.talk-next').click()
         animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
         animated.locator('.talk-next').click(force=True)
@@ -217,7 +297,7 @@ try:
         assert animated.locator('#price').input_value()==''
         assert animated.locator('#handoff-layer svg').count()==0
         assert animated.locator('.tray .art').is_visible()
-        assert animated.locator('.drawer strong').inner_text()=='$100.00'
+        assert animated.locator('.drawer strong').inner_text()=='$97.50'
         print("PASS animated arrival/departure/handoff and resize cancellation")
         assert not errors, errors
         touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
@@ -244,7 +324,30 @@ try:
         touch.locator('.talk-prev').tap()
         assert touch.locator('.window').get_attribute('data-beat')=='0'
         assert touch.locator('#price').input_value()=='2.50'
+        touch.locator('[data-calc="5"]').tap()
+        touch.locator('[data-calc="*"]').tap()
+        touch.locator('[data-calc="2"]').tap()
+        touch.locator('[data-calc="="]').tap()
+        assert touch.locator('.calc-value').inner_text()=='10'
+        touch.locator('.confirm').tap()
+        assert touch.locator('.drawer strong').inner_text()=='$97.50'
+        assert touch.locator('.confirm').is_disabled()
+        touch.locator('.talk-next').tap()
+        touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
+        # Trust failure ends play; replay resets the entire shift.
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        for k in range(8):
+            page.locator('#price').fill(str(10+k))
+            page.locator('.confirm').click()
+        assert page.locator('.shop').get_attribute('data-shift')=='failed'
+        assert page.locator('.confirm').is_disabled()
+        assert page.locator('.drawer strong').inner_text()=='$100.00'
+        page.locator('.talk-next').click()
+        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
+        assert page.locator('.shop').get_attribute('data-shift')=='trading'
+        assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
+        assert not errors, errors
         browser.close()
 finally:
     server.shutdown()

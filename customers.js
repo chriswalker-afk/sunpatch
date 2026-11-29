@@ -1,7 +1,7 @@
-import {VISITS,dollars,advanceVisit} from './visits.js';
+import {VISITS,dollars} from './visits.js';
 
 const href = id => 'assets/objects.svg#'+id;
-export function mountCustomers(shop,{onVisitChange=()=>{}}={}) {
+export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=()=>{},onReplay=()=>{}}={}) {
   const stage = shop.querySelector('.window');
   const portrait = stage.querySelector('.customer');
   const speech = stage.querySelector('.speech');
@@ -13,7 +13,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{}}={}) {
   const input = shop.querySelector('#price');
   const flightLayer = shop.querySelector('#handoff-layer');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let visitIndex=0, beat=0, busy=false, animations=new Set();
+  let visitIndex=0, beat=0, busy=false, animations=new Set(), outcome=null, finished=false;
   const visit = () => VISITS[visitIndex];
   const motionOK = () => !reduced.matches && shop.dataset.motion!=='reduced' && shop.getClientRects().length>0;
   function cancelAnimations() { for (const a of animations) a.cancel(); }
@@ -28,18 +28,24 @@ export function mountCustomers(shop,{onVisitChange=()=>{}}={}) {
   }
   function updateBeat() {
     const v=visit(), b=v.beats[beat], last=beat===v.beats.length-1;
-    portrait.querySelector('use').setAttribute('href',href(b.face));
-    line.textContent=b.line;
+    const settled=outcome?.kind==='correct',failed=outcome?.kind==='failed';
+    const bell=settled||failed||finished;
+    const face=outcome?.face||b.face;
+    portrait.querySelector('use').setAttribute('href',href(face));
+    line.textContent=finished?'Shift complete! Ring to replay.':outcome?.line||b.line;
     stage.dataset.customer=v.customer.id;
     stage.dataset.beat=String(beat);
-    stage.dataset.expression=b.face;
-    prev.setAttribute('aria-disabled',String(busy||beat===0));
-    next.setAttribute('aria-disabled',String(busy));
-    next.dataset.last=String(last);
-    next.setAttribute('aria-label',last?'Preview next visitor (clears draft price; no trade)':'Next dialogue line');
-    next.title=last?'Next visitor · preview only; clears draft price':'Next line';
+    stage.dataset.expression=face;
+    stage.dataset.outcome=finished?'complete':outcome?.kind||'none';
+    prev.setAttribute('aria-disabled',String(busy||bell||(!outcome&&beat===0)));
+    next.setAttribute('aria-disabled',String(busy||(!bell&&last&&!outcome)));
+    next.dataset.last=String(bell||last);
+    next.querySelector('.talk-bell span').textContent=finished||failed?'Replay':settled&&visitIndex===VISITS.length-1?'Close':settled?'Next':last?'Trade':'Next';
+    const label=finished||failed?'Replay practice shift':settled?(visitIndex===VISITS.length-1?'Close practice shift':'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
+    next.setAttribute('aria-label',label);next.title=label;
   }
   function showVisit({clearDraft=false}={}) {
+    outcome=null;finished=false;portrait.style.visibility='';trayArt.style.visibility='';
     const v=visit(), i=v.item, action=i.direction==='buy'?'Pay customer':'Charge customer';
     stage.querySelector('#customer-name').textContent=v.customer.name;
     stage.querySelector('#customer-role').textContent=v.customer.role;
@@ -89,30 +95,70 @@ export function mountCustomers(shop,{onVisitChange=()=>{}}={}) {
     await handoff();
     stage.dataset.phase='ready';
   }
-  async function changeVisit() {
+  async function changeVisit(replay=false) {
     if(busy) return;
-    busy=true; updateBeat();
-    stage.dataset.phase='departing';
-    await animate(portrait,[{transform:'none',opacity:1},{transform:'translateX(45%) translateY(8%) scale(.9)',opacity:0}],{duration:300,easing:'ease-in'});
-    visitIndex=advanceVisit(visitIndex); beat=0;
-    showVisit({clearDraft:true});
-    await arrive();
-    busy=false; updateBeat();
+    busy=true;updateBeat();onReady(false);
+    if(!finished){
+      stage.dataset.phase='departing';
+      await animate(portrait,[{transform:'none',opacity:1},{transform:'translateX(45%) translateY(8%) scale(.9)',opacity:0}],{duration:300,easing:'ease-in'});
+    }
+    if(replay){onReplay();visitIndex=0;}
+    else{
+      const phase=onNext(visit());
+      if(phase==='complete'){
+        finished=true;outcome=null;portrait.style.visibility='hidden';trayArt.style.visibility='hidden';
+        stage.dataset.phase='complete';busy=false;updateBeat();return;
+      }
+      if(phase!=='trading'){stage.dataset.phase='ready';busy=false;updateBeat();return;}
+      visitIndex++;
+    }
+    beat=0;showVisit({clearDraft:true});
+    await arrive();busy=false;updateBeat();onReady(true);
   }
   prev.addEventListener('click',()=>{
-    if(busy||beat===0)return;
-    beat--; updateBeat();
+    if(busy||finished||outcome?.kind==='correct'||outcome?.kind==='failed')return;
+    if(outcome){outcome=null;updateBeat();return;}
+    if(beat===0)return;beat--;updateBeat();
   });
   next.addEventListener('click',()=>{
     if(busy)return;
-    if(beat===visit().beats.length-1){void changeVisit();return;}
-    beat++; updateBeat();
+    if(finished||outcome?.kind==='failed'){void changeVisit(true);return;}
+    if(outcome?.kind==='correct'){void changeVisit();return;}
+    if(outcome){outcome=null;updateBeat();return;}
+    if(beat===visit().beats.length-1)return;
+    beat++;updateBeat();
     void animate(portrait,[{transform:'none'},{transform:'translateY(-1.1%) rotate(.35deg)'},{transform:'none'}],{duration:220,easing:'ease-in-out'});
   });
   showVisit();
-  // First scene arrives too. No timing dependency when reduced motion is selected.
   if(motionOK()){
-    busy=true;updateBeat();void arrive().then(()=>{busy=false;updateBeat();});
-  }else stage.dataset.phase='ready';
-  return {currentVisit:visit};
+    busy=true;updateBeat();void arrive().then(()=>{busy=false;updateBeat();onReady(true);});
+  }else{stage.dataset.phase='ready';onReady(true);}
+  return {
+    currentVisit:visit,
+    react(value){outcome=value;updateBeat();void animate(portrait,[{transform:'none'},{transform:'rotate('+(value.kind==='correct'?1.2:-1.2)+'deg) translateY(-1%)'},{transform:'none'}],{duration:240,easing:'ease-in-out'});},
+    clearReaction(){if(outcome?.kind==='incorrect'){outcome=null;updateBeat();}},
+    async exchange(buying){
+      // Animate the item out of the tray and a coin in the opposite direction.
+      // No state mutation here; settlement has already committed.
+      const a=trayArt.getBoundingClientRect(),p=portrait.getBoundingClientRect(),drawer=shop.querySelector('.drawer').getBoundingClientRect(),rect=shop.getBoundingClientRect();
+      const from={x:a.left+a.width/2,y:a.top+a.height/2};
+      const shelf=shop.querySelector('[data-preview=stock-'+({ 'milo-apple':'apple','nia-spade':'spade','rafi-carrot':'carrot'}[visit().id]||'seeds')+']').getBoundingClientRect();
+      const person={x:p.left+p.width*.5,y:p.top+p.height*.82};
+      const till={x:drawer.left+drawer.width/2,y:drawer.top+drawer.height/2};
+      trayArt.style.visibility='hidden';
+      if(!motionOK())return;
+      function fly(node,start,end,size){
+        Object.assign(node.style,{width:size+'px',height:size+'px',left:(start.x-rect.left-size/2)+'px',top:(start.y-rect.top-size/2)+'px'});
+        flightLayer.append(node);
+        return animate(node,[{transform:'none',opacity:1},{transform:'translate('+((end.x-start.x)*.55)+'px,'+((end.y-start.y)*.55-22)+'px) rotate(8deg)',opacity:1,offset:.55},{transform:'translate('+(end.x-start.x)+'px,'+(end.y-start.y)+'px) scale(.65)',opacity:0}],{duration:440,easing:'ease-in-out'}).finally(()=>node.remove());
+      }
+      const item=trayArt.cloneNode(true);item.style.visibility='';item.classList.add('handoff-art');
+      const coin=document.createElement('span');coin.className='handoff-coin';coin.textContent='
+}
+;
+      // Damaged apple is placed in compost storage, not onto fresh stock.
+      const destination=visit().id==='milo-apple'?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
+      await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]);
+    }
+  };
 }
