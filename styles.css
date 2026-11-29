@@ -151,3 +151,15 @@
 [data-kind=guide] .guide-tabs{border-bottom-width:1px}
 [data-kind=guide] .rule-list>div{min-height:22px;padding:1px 0}
 }
+
+/* Compact objects retain full-size touch controls and concise content. */
+@media(max-height:440px) and (orientation:landscape){
+.object-workbench{margin-block:3px;max-height:calc(100% - 6px);gap:2px;padding:4px}
+.object-head{padding-bottom:1px}
+.sprig-detail{grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:5px}
+.sprig-balloon{padding:5px 6px;font-size:16px}
+.sprig-balloon p{line-height:1.18}
+.notice-detail{gap:2px;padding:4px}
+.plant-note{gap:3px}
+.radio-settings{gap:2px}
+}
