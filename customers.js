@@ -147,6 +147,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
       const till={x:drawer.left+drawer.width/2,y:drawer.top+drawer.height/2};
       trayArt.style.visibility='hidden';
       if(!motionOK())return;
+      busy=true;updateBeat();
       function fly(node,start,end,size){
         Object.assign(node.style,{width:size+'px',height:size+'px',left:(start.x-rect.left-size/2)+'px',top:(start.y-rect.top-size/2)+'px'});
         flightLayer.append(node);
@@ -158,7 +159,8 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
 ;
       // Damaged apple is placed in compost storage, not onto fresh stock.
       const destination=visit().id==='milo-apple'?{x:drawer.left,y:rect.bottom-20}:{x:shelf.left+shelf.width*.5,y:shelf.top+shelf.height*.5};
-      await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]);
+      try { await Promise.all([fly(item,from,buying?destination:person,Math.min(a.width,a.height,80)),fly(coin,buying?till:person,buying?person:till,30)]); }
+      finally { busy=false;updateBeat(); }
     }
   };
 }

@@ -193,7 +193,7 @@ try:
                 assert page.locator('.window').get_attribute('data-beat')=='2'
                 check_dialogue(page,width,height)
                 assert page.locator('.talk-next').get_attribute('aria-disabled')=='true'
-                page.locator('.talk-next').click()
+                page.locator('.talk-next').click(force=True)
                 assert page.locator('.window').get_attribute('data-customer')==name
                 page.locator('.object-close').click()
                 page.locator('#price').fill(['2.50','7.50','18.00','2.40'][index])

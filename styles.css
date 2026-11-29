@@ -241,3 +241,9 @@
 @media(min-height:750px){.calc-small{height:40px;min-width:44px}}
 @media(max-height:650px) and (orientation:landscape){.calc-small{height:26px;min-width:34px;font-size:14px}.keys button{font-size:17px;border-radius:4px;border-bottom-width:2px}.calc-screen{font-size:18px}.working-note{gap:4px;padding:5px}.working-note p{font-size:16px;line-height:1.15}.working-note p+p{padding-top:3px}.ledger-key{width:44px;height:44px}.register .receipt-status{font-size:12px}.rent-paper strong{font-size:15px}}
 @media(max-height:440px) and (orientation:landscape){.calculator{grid-template-rows:26px 28px minmax(0,1fr)}.register[data-receipt=wrong],.register[data-receipt=invalid],.register[data-receipt=paid]{gap:2px}.register .receipt-status{padding:1px 3px;font-size:12px}.register .receipt{gap:1px}.object-workbench[data-kind=working]{padding:5px;gap:3px}.working-note p{font-size:16px}.ledger-page .ledger-pages{gap:2px}.ledger-page{padding:4px 3px}.rent-paper{gap:1px 3px}.rent-paper strong{font-size:13px}}
+
+@media(max-height:440px) and (orientation:landscape){
+.rent{transform:none;min-height:36px}.rent-paper{padding:2px 4px;border-top-width:2px}
+.calculator{padding:3px;grid-template-rows:24px 25px minmax(0,1fr);gap:2px}
+.calc-small{height:24px}.keys{gap:2px}.keys button{border-bottom-width:2px}
+}
