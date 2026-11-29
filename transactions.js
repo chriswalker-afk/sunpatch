@@ -61,7 +61,7 @@ export function submitPrice(state,visitId,raw){
   const buying=visit.item.direction==='buy';
   // Training trades are simulated: no cash or lot constraint, even at zero trust.
   if(chosen.training){
-    const record={id:visit.id,customer:visit.customer.name,item:visit.item.name,condition:visit.item.condition,direction:visit.item.direction,amountCents:amount,cashDelta:0,balanceCents:state.cashCents};
+    const record={id:visit.id,customer:visit.customer.name,item:visit.item.name,condition:visit.item.condition,direction:visit.item.direction,amountCents:amount,cashDelta:0,balanceCents:state.cashCents,...(visit.item.document?{target:solved.target}: {})};
     return reply({...state,phase:'settled',records:[...state.records,record],trust:Math.min(100,state.trust+2),firstAttemptCorrect:state.firstAttemptCorrect+(state.currentMistakes===0?1:0)},'correct',{record});
   }
   if(buying&&state.cashCents<amount)return reply(state,'blocked',{reason:'funds'});
