@@ -56,31 +56,115 @@ try:
                 box = page.locator(selector).bounding_box()
                 assert box["y"]+box["height"] <= wall["y"]+wall["height"]+1, (width,height,selector,box,wall)
             print(f"PASS {width}x{height}")
-        page.locator("[data-preview=sprig]").focus()
+        # Expanded states: all object types at all five viewports. The wall reflows,
+        # preserving core controls and requiring neither document nor panel scroll.
+        def open_prop(target, key):
+            target.locator('[data-preview="'+key+'"]').click()
+            assert target.locator('#object-workbench').is_visible()
+            assert target.locator('[data-preview="'+key+'"]').get_attribute("aria-expanded") == "true"
+            assert target.locator('[aria-expanded=true]').count() == 1
+        def assert_expanded_layout(target, width, height, key):
+            panel = target.locator('#object-workbench')
+            pbox = panel.bounding_box()
+            wall = target.locator('.backwall').bounding_box()
+            assert pbox and pbox["x"] >= -1 and pbox["y"] >= -1 and pbox["x"]+pbox["width"] <= width+1 and pbox["y"]+pbox["height"] <= wall["y"]+wall["height"]+1, (width,height,key,pbox,wall)
+            assert target.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
+            assert panel.evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1"), (width,height,key,"panel overflow")
+            for selector in ['.object-body','.object-head','.rule-list','.ledger-spread','.inspection-label','.hanging-tag','.sprig-balloon','.radio-settings']:
+                assert panel.locator(selector).evaluate_all("(ns)=>ns.every(n=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1)"), (width,height,key,selector)
+            for selector in ['.window','.speech','.customer','.inspection','.calculator','.register','#price','.confirm','.shelves']:
+                box = target.locator(selector).bounding_box()
+                assert box and box["x"] >= -1 and box["y"] >= -1 and box["x"]+box["width"] <= width+1 and box["y"]+box["height"] <= height+1, (width,height,key,selector,box)
+                overlap = min(pbox["x"]+pbox["width"],box["x"]+box["width"])-max(pbox["x"],box["x"]) > 1 and min(pbox["y"]+pbox["height"],box["y"]+box["height"])-max(pbox["y"],box["y"]) > 1
+                assert not overlap, (width,height,key,selector,pbox,box)
+            assert target.locator('.speech p').evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1")
+            assert target.locator('.speech').evaluate("(n)=>n.getBoundingClientRect().bottom <= n.closest('.window').getBoundingClientRect().bottom+1"), (width,height,key,"speech clipped")
+            assert target.locator('.object-close').bounding_box()["height"] >= 44
+            assert target.locator('#price').input_value() == '2.50'
+        keys = ['policy','apple','ledger','sprig','stock-apple','stock-spade','trust','clock','rent','sign','radio']
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            for key in keys:
+                open_prop(page,key)
+                if key in ['policy','apple','ledger','sprig','stock-spade','trust','radio']:
+                    page.screenshot(path=str(OUT / f"{width}x{height}-{key}.png"), animations="disabled")
+                assert_expanded_layout(page,width,height,key)
+                if key == 'policy':
+                    page.locator('[data-guide-page=supplies]').click()
+                    assert page.get_by_text('Damaged equipment', exact=True).is_visible()
+                    assert_expanded_layout(page,width,height,key)
+                    page.screenshot(path=str(OUT / f"{width}x{height}-supplies.png"), animations="disabled")
+                    page.locator('[data-guide-page=produce]').click()
+                    assert page.get_by_text('Insect damage',exact=True).count() >= 1
+                page.locator('.object-close').click()
+                assert page.locator('#object-workbench').is_hidden()
+                assert page.locator('[data-preview="'+key+'"]').evaluate("(n)=>document.activeElement===n")
+            print(f"PASS expanded objects {width}x{height}")
+        # One region, switching without a separate close, keyboard and focus restoration.
+        page.locator('[data-preview=sprig]').focus()
         page.keyboard.press("Enter")
-        assert page.locator("[data-preview=sprig]").get_attribute("data-active") == "true"
-        page.locator("[data-preview=ledger]").click()
-        assert page.locator("[data-active=true]").count() == 1
+        assert page.locator('#object-title').evaluate("(n)=>document.activeElement===n")
+        open_prop(page,'ledger')
+        open_prop(page,'policy')
+        assert page.locator('[data-preview=ledger]').get_attribute('aria-expanded')=='false'
         page.keyboard.press("Escape")
-        assert page.locator("[data-active=true]").count() == 0
-        assert page.locator("#price").input_value() == "2.50"
+        assert page.locator('#object-workbench').is_hidden()
+        assert page.locator('[data-preview=policy]').evaluate("(n)=>document.activeElement===n")
+        page.keyboard.press("Space")
+        assert page.locator('#object-workbench').is_visible()
+        page.locator('#price').focus()
+        page.keyboard.press("End")
+        page.keyboard.press("Backspace")
+        page.keyboard.type("0")
+        assert page.locator('#price').input_value() == '2.50'
+        assert page.locator('#object-workbench').is_visible()
+        page.keyboard.press("Escape")
+        assert page.locator('#object-workbench').is_hidden()
+        assert page.locator('#price').evaluate("(n)=>document.activeElement===n")
+        open_prop(page,'policy')
+        page.locator('.speech').click()
+        assert page.locator('#object-workbench').is_hidden()
+        open_prop(page,'radio')
+        page.locator('.motion-switch').click()
+        assert page.locator('.shop').get_attribute('data-motion')=='reduced'
+        assert page.locator('.motion-switch').get_attribute('aria-pressed')=='true'
+        page.locator('.object-close').click()
+        open_prop(page,'radio')
+        assert page.locator('.motion-switch').get_attribute('aria-pressed')=='true'
+        page.locator('.motion-switch').click()
+        assert page.locator('.shop').get_attribute('data-motion')=='system'
+        open_prop(page,'policy')
+        page.locator('[data-guide-page=supplies]').click()
         page.set_viewport_size({"width":390,"height":844})
         assert page.locator(".rotate").is_visible()
         assert page.locator(".shop").is_hidden()
         page.screenshot(path=str(OUT / "portrait-rotate.png"))
+        page.set_viewport_size({"width":1024,"height":768})
+        assert page.locator('#object-workbench').is_visible()
+        assert page.locator('[data-guide-page=supplies]').get_attribute('aria-pressed')=='true'
+        assert page.locator('#price').input_value()=='2.50'
+        page.locator('.object-close').click()
         assert not errors, errors
         touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
         touch.goto(f"http://127.0.0.1:{server.server_port}/")
         touch.locator("[data-preview=sprig]").tap()
-        assert touch.locator("[data-preview=sprig]").get_attribute("data-active") == "true"
+        assert touch.locator("#object-workbench").is_visible()
         touch.locator("[data-preview=ledger]").tap()
-        assert touch.locator("[data-active=true]").count() == 1
-        assert touch.locator("[data-preview=ledger]").get_attribute("data-active") == "true"
+        assert touch.locator("[aria-expanded=true]").count() == 1
+        assert touch.locator("[data-preview=ledger]").get_attribute("aria-expanded") == "true"
+        touch.locator("[data-preview=policy]").tap()
+        touch.locator("[data-guide-page=supplies]").tap()
+        assert touch.locator("[data-guide-page=supplies]").get_attribute("aria-pressed") == "true"
         touch.locator("#price").tap()
-        assert touch.locator("[data-active=true]").count() == 0
         touch.locator("#price").fill("2.50")
+        assert touch.locator("#object-workbench").is_visible()
+        touch.locator(".object-close").tap()
+        assert touch.locator("#object-workbench").is_hidden()
         assert touch.locator("#price").input_value() == "2.50"
-        print("PASS touch preview and price input")
+        touch.locator("[data-preview=apple]").tap()
+        touch.locator("[data-preview=apple]").tap()
+        assert touch.locator("#object-workbench").is_hidden()
+        print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         browser.close()
 finally:
     server.shutdown()
