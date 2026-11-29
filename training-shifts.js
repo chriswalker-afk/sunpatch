@@ -207,7 +207,7 @@ export function getVisitPolicies(visit){
 export function getVisitPolicy(visit){return getVisitPolicies(visit)[0];}
 export function rulesForShift(id){
   const shift=getShift(id);
-  if(shift.economy){const rules=guideRules();for(const p of ECONOMY_RULES)rules[p.page].push([p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down']);return rules;}
+  if(shift.economy){const rules={produce:guideRules().produce.filter(x=>x[0]==='Insect damage'),supplies:guideRules().supplies.filter(x=>x[0]==='Refurbished equipment')};for(const p of ECONOMY_RULES)rules[p.page].push([p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down']);return rules;}
   if(!shift.training)return guideRules();
   return Object.fromEntries(['produce','supplies'].map(page=>[page,shift.rules.filter(p=>p.page===page).map(p=>[p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down'])]));
 }

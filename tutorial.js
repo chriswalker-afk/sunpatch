@@ -83,7 +83,7 @@ export function tutorialView(state,visit,phase='trading'){
     const line=state.attempted?'Not quite. Clear and try again.':guided?'Use the calculator. Press =.':'Multiply the base price by your multiplier.';
     return view('calculator','Calculate',line,'focus-calc','Calculator',guided?calcBase+' × '+multiplier+' = ?':'');
   }
-  if(state.step==='till')return view('till','Till',doc?.record?'Enter the original price. No payment.':item.direction==='buy'?'Enter what we pay. Press the tick.':'Enter what they pay. Press the tick.','focus-till','Use till');
+  if(state.step==='till')return view('till','Till',doc?.record?'Enter the original price. No payment.':item.direction==='buy'?'Enter what we pay. Press the tick.':item.direction==='return'?'Enter the refund. Press the tick.':'Enter what they pay. Press the tick.','focus-till','Use till');
   if(state.step==='correct')return view('till','Try again','Use my working. Correct the till price.','focus-till','Use till');
   return view(null,'Sprig',item.help,null,null);
 }
