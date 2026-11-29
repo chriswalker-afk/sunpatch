@@ -11,7 +11,7 @@ export function tutorialEvent(state,event,visit){
   if(event.type==='visit')return createTutorial(event.index,state.enabled);
   if(event.type==='replay')return createTutorial();
   if(event.type==='start')return {...state,enabled:true,step:'inspect',full:state.level>=2,attempted:false,paused:false};
-  if(event.type==='pause')return {...state,enabled:false,step:'offer',full:false,attempted:false};
+  if(event.type==='pause')return {...state,enabled:false,step:'offer',full:false,attempted:false,paused:true};
   if(event.type==='settled')return {...state,step:state.enabled?'success':'offer'};
   if(event.type==='failed'||event.type==='complete')return {...state,step:'finished'};
   if(!state.enabled)return state;
