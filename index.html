@@ -1,18 +1,22 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#49392c"><title>Sunpatch — The Community Shop</title><link rel="stylesheet" href="styles.css"><script type="module" src="scene.js"></script></head>
-<body><main class="shop" aria-label="Sunpatch community shop — scene preview">
-<h1 class="sr-only">Sunpatch — The Community Shop</h1><p class="sr-only" id="preview-note">Illustrated environment preview. The till input can be edited. Trading, arithmetic and expanded object interactions arrive in later milestones.</p>
+<body><main class="shop" aria-label="Sunpatch community shop — interactive scene">
+<h1 class="sr-only">Sunpatch — The Community Shop</h1><p class="sr-only" id="preview-note">Illustrated environment preview. The till input can be edited. Open a shop object to read its details. Trading and arithmetic arrive in later milestones.</p>
 <section class="backwall" aria-label="Shop window and shelves">
 <aside class="left-wall" aria-label="Shop fixtures">
 <div class="brand"><span class="brand-leaf" aria-hidden="true">✿</span><strong>Sunpatch</strong><small>COMMUNITY SHOP</small></div>
 <div class="wall-fixtures">
-<button type="button" class="prop clock" data-preview="clock" aria-label="Wall clock, day 1" aria-describedby="hint-clock"><span class="clock-face" aria-hidden="true"><i></i><b></b><em></em></span><span class="day-tag">Day 1</span><span class="prop-tip" role="tooltip" id="hint-clock">Day 1 · Morning</span></button>
-<button type="button" class="prop sign" data-preview="sign" aria-label="Shop open sign" aria-describedby="hint-sign"><span class="open-sign">OPEN</span><span class="prop-tip" role="tooltip" id="hint-sign">The shop is open.</span></button>
+<button type="button" class="prop clock" data-preview="clock" aria-label="Wall clock, day 1" aria-describedby="hint-clock"><span class="clock-face" aria-hidden="true"><i></i><b></b><em></em></span><span class="day-tag">Day 1</span><span class="prop-tip" role="tooltip" id="hint-clock">Check the time of day</span></button>
+<button type="button" class="prop sign" data-preview="sign" aria-label="Shop open sign" aria-describedby="hint-sign"><span class="open-sign">OPEN</span><span class="prop-tip" role="tooltip" id="hint-sign">Check opening sign</span></button>
 </div>
-<button type="button" class="prop policy" data-preview="policy" aria-label="Price policy notebook" aria-describedby="hint-policy"><span class="policy-paper"><span class="paper-pin"></span><strong>Price guide</strong><span class="policy-line" aria-hidden="true"><i class="leafmark">✿</i> Quality</span><span class="policy-line" aria-hidden="true"><i>◈</i> Condition</span></span><span class="prop-tip" role="tooltip" id="hint-policy">Pricing rules will open here.</span></button>
-<button type="button" class="prop rent" data-preview="rent" aria-label="Rent notice, $25 at closing" aria-describedby="hint-rent"><span class="rent-paper"><span>Rent due</span><strong>$25</strong><small>at closing</small></span><span class="prop-tip" role="tooltip" id="hint-rent">Daily rent: $25 at closing.</span></button>
+<button type="button" class="prop policy" data-preview="policy" aria-label="Price policy notebook" aria-describedby="hint-policy"><span class="policy-paper"><span class="paper-pin"></span><strong>Price guide</strong><span class="policy-line" aria-hidden="true"><i class="leafmark">✿</i> Quality</span><span class="policy-line" aria-hidden="true"><i>◈</i> Condition</span></span><span class="prop-tip" role="tooltip" id="hint-policy">Open price guide</span></button>
+<button type="button" class="prop rent" data-preview="rent" aria-label="Rent notice, $25 at closing" aria-describedby="hint-rent"><span class="rent-paper"><span>Rent due</span><strong>$25</strong><small>at closing</small></span><span class="prop-tip" role="tooltip" id="hint-rent">Read rent notice</span></button>
 <div class="wall-sprigs" aria-hidden="true"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#vine"/></svg></div>
 </aside>
+<section class="object-workbench" id="object-workbench" aria-labelledby="object-title" hidden>
+  <div class="object-head"><h2 id="object-title" tabindex="-1"></h2><button type="button" class="object-close" aria-label="Put away open object">×</button></div>
+  <div class="object-body" id="object-body"></div>
+</section>
 <section class="window" aria-label="Customer at the shop window">
 <div class="district" aria-hidden="true"></div><div class="window-light" aria-hidden="true"></div>
 <div class="window-vine" aria-hidden="true"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#vine"/></svg><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#vine"/></svg></div>
@@ -28,11 +32,11 @@
 <section class="counter" aria-label="Shop counter">
 <div class="counter-grain" aria-hidden="true"></div>
 <div class="companion">
-<button type="button" class="prop sprig" data-preview="sprig" aria-label="Sprig, helper robot" aria-describedby="hint-sprig"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#sprig"/></svg><span class="robot-plate">SPRIG</span><span class="prop-tip" role="tooltip" id="hint-sprig">Sprig · tutorials and hints in PR06.</span></button>
-<button type="button" class="prop ledger" data-preview="ledger" aria-label="Closed shop ledger" aria-describedby="hint-ledger"><span class="book"><span class="book-band"></span><span class="book-title">Ledger</span><span class="book-line"></span></span><span class="prop-tip" role="tooltip" id="hint-ledger">Transaction history will live in the ledger.</span></button>
+<button type="button" class="prop sprig" data-preview="sprig" aria-label="Sprig, helper robot" aria-describedby="hint-sprig"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#sprig"/></svg><span class="robot-plate">SPRIG</span><span class="prop-tip" role="tooltip" id="hint-sprig">Ask Sprig</span></button>
+<button type="button" class="prop ledger" data-preview="ledger" aria-label="Closed shop ledger" aria-describedby="hint-ledger"><span class="book"><span class="book-band"></span><span class="book-title">Ledger</span><span class="book-line"></span></span><span class="prop-tip" role="tooltip" id="hint-ledger">Open ledger</span></button>
 </div>
 <div class="inspection" data-core="inspection">
-<button type="button" class="prop inspect" data-preview="apple" aria-label="Inspect apple, insect damage, base purchase value $5.00" aria-describedby="hint-apple"><span class="tray"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#damaged-apple"/></svg><span class="tray-lip"></span></span><span class="prop-tip" role="tooltip" id="hint-apple">Insect damage · compost/processing stock.</span></button>
+<button type="button" class="prop inspect" data-preview="apple" aria-label="Inspect apple, insect damage, base purchase value $5.00" aria-describedby="hint-apple"><span class="tray"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#damaged-apple"/></svg><span class="tray-lip"></span></span><span class="prop-tip" role="tooltip" id="hint-apple">Inspect condition</span></button>
 <div class="item-ticket"><span class="ticket-name">Apple <small>· buy</small></span><span class="ticket-price"><small>Base</small> $5.00</span><span class="condition">Insect damage</span></div>
 </div>
 <section class="calculator" data-core="calculator" aria-label="Desk calculator, illustration only until PR05">
@@ -44,8 +48,8 @@
 <div class="register-display"><span aria-hidden="true">$</span><input id="price" name="price" inputmode="decimal" type="text" autocomplete="off" spellcheck="false" placeholder="0.00" aria-label="Amount to pay customer in dollars"><button type="button" class="confirm" disabled aria-label="Confirm payment, not yet available" title="Trading arrives in PR05">✓</button></div>
 <div class="drawer"><span>Cash</span><strong>$100.00</strong><i aria-hidden="true"></i></div></section>
 <div class="counter-end">
-<button type="button" class="prop plant" data-preview="trust" aria-label="Community plant, trust 80 percent" aria-describedby="hint-trust"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#potplant"/></svg><span class="plant-tag">Trust</span><span class="prop-tip" role="tooltip" id="hint-trust">Community trust · 80%</span></button>
-<button type="button" class="prop radio" data-preview="radio" aria-label="Radio and settings" aria-describedby="hint-radio"><span class="radio-grille" aria-hidden="true"></span><span class="radio-dial" aria-hidden="true">♫</span><span class="prop-tip" role="tooltip" id="hint-radio">Music and settings arrive later.</span></button>
+<button type="button" class="prop plant" data-preview="trust" aria-label="Community plant, trust 80 percent" aria-describedby="hint-trust"><svg class="art " aria-hidden="true" focusable="false"><use href="assets/objects.svg#potplant"/></svg><span class="plant-tag">Trust</span><span class="prop-tip" role="tooltip" id="hint-trust">Inspect community plant</span></button>
+<button type="button" class="prop radio" data-preview="radio" aria-label="Radio and settings" aria-describedby="hint-radio"><span class="radio-grille" aria-hidden="true"></span><span class="radio-dial" aria-hidden="true">♫</span><span class="prop-tip" role="tooltip" id="hint-radio">Inspect radio and settings</span></button>
 </div>
 </section><div class="counter-front" aria-hidden="true"><span></span><span></span><span></span></div>
 </main><section class="rotate" aria-label="Landscape orientation requested"><span aria-hidden="true">✿</span><h2>Turn towards the sunshine</h2><p>Sunpatch is designed for landscape play. Rotate your device or use a wider window.</p></section></body></html>
