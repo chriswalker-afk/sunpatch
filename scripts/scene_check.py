@@ -152,7 +152,11 @@ try:
                   ("rafi","Carrot","$2.00","Certified organic","Pay customer")]
         def check_dialogue(target,width,height):
             assert target.locator('.speech').evaluate("(n)=>n.getBoundingClientRect().bottom<=n.closest('.window').getBoundingClientRect().bottom+1"), (width,height,"dialogue clipped")
-            assert target.locator('.speech').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1"), (width,height,"dialogue overflow")
+            # The speech tail deliberately protrudes from the balloon. Measure actual
+            # text and controls, rather than the balloon's decorative pseudo-element.
+            for selector in ['.speech p','.talk-footer','.talk-speaker','.talk-controls']:
+                assert target.locator(selector).evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1"), (width,height,selector,"dialogue content overflow")
+            assert target.locator('.speech').evaluate("""n=>{const r=n.getBoundingClientRect();return [...n.querySelectorAll('p,.talk-footer,.talk-key,.talk-speaker')].every(el=>{const b=el.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;});}"""), (width,height,"dialogue controls outside bubble")
             for selector in ['.talk-prev','.talk-next']:
                 b=target.locator(selector).bounding_box()
                 assert b["width"]>=44 and b["height"]>=44, (width,height,selector,b)
