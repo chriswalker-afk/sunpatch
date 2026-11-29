@@ -395,3 +395,14 @@
   .economy-journal .account-line{padding:0;line-height:1.08}
   .economy-journal .account-receipt{gap:0}
 }
+
+/* Keep the receipt title and paging on one shared line, with full tap targets. */
+.economy-journal .ledger-pages{min-width:0}
+.economy-journal .ledger-key{flex:0 0 44px}
+.economy-receipt-heading{min-width:0;flex:1;display:grid;text-align:center;justify-items:center;line-height:1.15;overflow-wrap:anywhere}
+@media(max-height:650px) and (orientation:landscape){
+  .economy-journal{padding:3px;gap:1px}
+  .economy-receipt-heading{line-height:1.05}
+  .economy-receipt-heading small{font-size:10px;letter-spacing:0}
+  .economy-receipt-heading strong{font-size:13px}
+}

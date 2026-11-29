@@ -43,12 +43,13 @@ const account=(label,n,key)=>'<div class="account-line" data-account="'+key+'"><
 function economyLedger(){
   const e=economySummary(shift),record=shift.records[receiptPage];
   if(ledgerView==='receipts'){
-    const nav='<div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button><small>'+(shift.records.length?receiptPage+1:0)+'/'+shift.records.length+'</small><button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage>=shift.records.length-1?'disabled':'')+'>›</button></div>';
-    const rows=record?'<div class="account-receipt"><small>'+record.direction.toUpperCase()+' · '+record.id+'</small><strong>'+record.item+'</strong>'+
+    const heading='<div class="economy-receipt-heading">'+(record?'<small>'+record.direction.toUpperCase()+' · '+record.id+'</small><strong>'+record.item+'</strong>':'<strong>No entries yet</strong>')+'<small>'+(shift.records.length?receiptPage+1:0)+'/'+shift.records.length+'</small></div>';
+    const nav='<div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button>'+heading+'<button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage>=shift.records.length-1?'disabled':'')+'>›</button></div>';
+    const rows=record?'<div class="account-receipt">'+
       account(record.direction==='record'?'Recorded':'Cash change',record.direction==='record'?record.amountCents:record.cashDelta,'receipt-amount')+
       (record.direction==='record'?'<small>No payment</small>':account('Tax change',record.taxDelta||0,'receipt-tax')+account('Stock cost',record.cogsDelta||0,'receipt-cogs'))+
-      (record.direction==='return'?'<small>Original: '+record.receiptId+'</small>':'')+'</div>':'<p>No entries yet.</p>';
-    return {kind:'ledger',title:'Receipts',html:'<div class="ledger-page economy-journal">'+rows+nav+'</div>'};
+      (record.direction==='return'?'<small>Original: '+record.receiptId+'</small>':'')+'</div>':'';
+    return {kind:'ledger',title:'Receipts',html:'<div class="ledger-page economy-journal">'+nav+rows+'</div>'};
   }
   return {kind:'ledger',title:'Day ledger',html:'<div class="ledger-spread economy-accounts"><div class="ledger-page">'+
     account('Cash in till',e.cashCents,'cash')+account('Available',e.availableCents,'available')+account('Tax owed',e.taxCents,'tax')+account('Stock value',e.inventoryCents,'inventory')+
