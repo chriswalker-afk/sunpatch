@@ -26,7 +26,7 @@ export const VISITS = Object.freeze([
       {line:'New rivets, same sturdy blade.',face:'nia-thoughtful'},
       {line:'Would you take it for resale?',face:'nia'},
     ],
-    item:{name:'Spade',art:'repaired-spade',direction:'buy',baseCents:2000,condition:'Refurbished equipment',policy:'refurbished-equipment',detail:'Repaired handle with a metal sleeve.',help:'Notice the repair on the handle. Check supplies.'},
+    item:{name:'Spade',art:'repaired-spade',direction:'buy',baseCents:2000,condition:'Refurbished equipment',policy:'refurbished-equipment',detail:'Metal sleeve and rivets.',help:'Notice the repair on the handle. Check supplies.'},
   },
   {
     id: 'rafi-carrot',customer:{id:'rafi',name:'Rafi',role:'Allotment grower'},
@@ -35,7 +35,7 @@ export const VISITS = Object.freeze([
       {line:'See the organic certification tag?',face:'rafi-proud'},
       {line:'Could you take this carrot?',face:'rafi'},
     ],
-    item:{name:'Carrot',art:'organic-carrot',direction:'buy',baseCents:200,condition:'Certified organic',policy:'certified-organic',detail:'Cooperative organic certification tag.',help:'Look for the certification tag in the produce guide.'},
+    item:{name:'Carrot',art:'organic-carrot',direction:'buy',baseCents:200,condition:'Certified organic',policy:'certified-organic',detail:'Organic certification tag.',help:'Look for the certification tag in the produce guide.'},
   }
 ]);
 export const dollars = cents => '$'+(cents/100).toFixed(2);
