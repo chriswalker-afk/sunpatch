@@ -8,4 +8,8 @@ A single-screen solarpunk shopkeeping game for learning percentages. Serve a liv
 - [Percentage curriculum](docs/CURRICULUM.md)
 - [Development roadmap](docs/ROADMAP.md)
 
-PR00 is documentation only. PR01 will establish the first illustrated shop scene and executable tooling.
+## Scene preview (PR01)
+
+Run `python scripts/build.py` and `python -m http.server 8000 --directory dist`. Open http://localhost:8000 in a landscape browser. No gameplay yet; this is the illustrated environment milestone.
+
+[PR01 implementation and QA](docs/PR01.md).
