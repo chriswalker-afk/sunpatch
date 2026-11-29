@@ -381,3 +381,17 @@
   .shop[data-training-shift^=economy] .drawer strong{font-size:14px}
   [data-kind=ledger] .object-head h2{font-size:18px}
 }
+
+/* Keep the paper inside the short landscape reading bay; the 44px action
+   remains full-size while sharing its row with the stamp. */
+@media(max-height:650px) and (orientation:landscape){
+  .rent-bill{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"stamp menu" "details details" "note note";align-items:center}
+  .rent-bill .rent-stamp{grid-area:stamp;font-size:13px;line-height:1.1}
+  .rent-bill .document-lines{grid-area:details}
+  .rent-bill small{grid-area:note;line-height:1.1}
+  .rent-bill [data-shift-menu]{grid-area:menu;font-size:12px}
+  .economy-accounts .ledger-page{padding:2px 3px;gap:0}
+  .economy-accounts .account-line{padding:0;line-height:1.08}
+  .economy-journal .account-line{padding:0;line-height:1.08}
+  .economy-journal .account-receipt{gap:0}
+}

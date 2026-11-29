@@ -695,6 +695,7 @@ try:
             page.goto(f"http://127.0.0.1:{server.server_port}/")
             page.wait_for_function("!document.querySelector('.confirm').disabled")
             def eco_shot(name):
+                page.screenshot(path=str(OUT/f"{width}x{height}-economy-{name}.png"),animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
                 for selector in ['.drawer','.item-ticket','.object-workbench:not([hidden])','.object-workbench:not([hidden]) .object-body','.object-workbench:not([hidden]) .account-line','.object-workbench:not([hidden]) .document-sheet']:
                     assert page.locator(selector).evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"),(width,height,name,selector)
@@ -705,7 +706,6 @@ try:
                     for selector in ['.window','.calculator','.register','.inspection','.shelves']:
                         b=page.locator(selector).bounding_box()
                         assert not (min(box['x']+box['width'],b['x']+b['width'])-max(box['x'],b['x'])>1 and min(box['y']+box['height'],b['y']+b['height'])-max(box['y'],b['y'])>1),(width,height,name,selector)
-                page.screenshot(path=str(OUT/f"{width}x{height}-economy-{name}.png"),animations="disabled")
             def eco_choose(id):
                 open_prop(page,'rent')
                 if page.locator('[data-shift-menu]').count():
