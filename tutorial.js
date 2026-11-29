@@ -1,4 +1,4 @@
-import {getVisitPolicy} from './training-shifts.js';
+import {getVisitPolicy,getVisitPolicies} from './training-shifts.js';
 import {problemForVisit} from './visit-pricing.js';
 import {solveProblem,parseMoneyInput,formatMoney} from './percentage-engine.js';
 
@@ -30,12 +30,14 @@ export function tutorialEvent(state,event,visit){
   return state;
 }
 export function tutorialView(state,visit,phase='trading'){
-  const item=visit.item, policy=getVisitPolicy(visit), p=policy.percent;
+  const item=visit.item, policies=getVisitPolicies(visit), policy=policies[0], p=policy.percent;
+  const successive=policies.length>1;
   const guided=state.level===0||state.full;
   const solution=solveProblem(problemForVisit(visit));
   // Current visit fixtures have finite decimal multipliers. Extract the exact
   // text from the engine rather than reproducing the percentage formula.
-  const multiplier=solution.steps.find(x=>x.kind==='multiplier').equation.split('multiplier = ')[1];
+  const multipliers=solution.steps.filter(x=>x.kind==='multiplier').map(x=>x.equation.split('multiplier = ')[1]);
+  const multiplier=multipliers[0];
   const calcBase=formatMoney(item.baseCents).slice(1).replace(/\.00$/,'');
   const increase=policy.direction==='increase';
   const level=['Walkthrough','Your turn','A little help','Independent'][state.level];
@@ -47,13 +49,21 @@ export function tutorialView(state,visit,phase='trading'){
     return view(state.level===0&&!state.paused?'sprig':null,'Ask Sprig',intro,'start','Guide me');
   }
   if(state.step==='inspect')return view('item','Inspect','Look at the '+item.name.toLowerCase()+'. Tap the tray.','inspect','Inspect');
-  if(state.step==='guide')return view('policy','Price guide',guided?'Find “'+item.condition+'” in the guide.':'Which guide rule matches?', 'guide','Open guide');
+  if(state.step==='guide')return view('policy','Price guide',successive?(guided?'Find both conditions in order.':'Which two rules fit?'):(guided?'Find “'+item.condition+'” in the guide.':'Which guide rule matches?'), 'guide','Open guide');
   if(state.step==='multiplier'){
+    if(successive){
+      const formula=guided?policies.map((r,i)=>(r.direction==='increase'?'+':'−')+r.percent+'% → '+multipliers[i]).join(' · '):'';
+      return view('sprig','Multipliers',guided?'Use 100% ± each rate. Never add the rates.':'Find a multiplier for each change.','calculate','Calculate',formula);
+    }
     const line=guided?(increase?'Add '+p+'% to 100%. Divide by 100.':'Subtract '+p+'% from 100%. Divide by 100.'):(increase?'Find 100% + the increase. Convert to a decimal.':'Find the percentage left. Convert to a decimal.');
     const formula=guided?solution.steps[0].equation.replace('; multiplier = ',' → '):'';
     return view('sprig','Multiplier',line,'calculate','Calculate',formula);
   }
   if(state.step==='calculator'){
+    if(successive){
+      const line=state.attempted?'Not quite. Use each multiplier in turn.':guided?'Each change uses the new price.':'How will you combine your multipliers?';
+      return view('calculator','Calculate',line,'focus-calc','Calculator',guided?calcBase+' × '+multipliers.join(' × ')+' = ?':'');
+    }
     const line=state.attempted?'Not quite. Clear and try again.':guided?'Use the calculator. Press =.':'Multiply the base price by your multiplier.';
     return view('calculator','Calculate',line,'focus-calc','Calculator',guided?calcBase+' × '+multiplier+' = ?':'');
   }

@@ -287,3 +287,18 @@
 .shift-card:hover{filter:brightness(1.06)}
 @media(max-height:650px) and (orientation:landscape){.shift-picker{gap:3px}.shift-picker>p{font-size:12px}.shift-options{gap:3px}.shift-card{min-height:44px;padding:2px;font-size:12px}.shift-card b{font-size:17px}}
 @media(max-height:440px) and (orientation:landscape){.object-workbench[data-kind=shifts]{padding:4px;gap:2px}.shift-picker>p{font-size:12px}.shift-card{min-height:44px}.shift-options{gap:2px}}
+
+/* PR08 — eight shift choices fit the existing pinned-paper workbench.
+   Four columns keep the landscape phone selector to two rows. */
+.shift-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shift-card span{text-align:center;overflow-wrap:normal}
+.successive-guide-note{font-size:14px;line-height:1.18!important;color:#594b36;padding-top:3px}
+.successive-correction{font-size:clamp(14px,1.1vw,18px);line-height:1.16;color:#604b32}
+.successive-working p{white-space:normal}
+@media(max-height:440px) and (orientation:landscape){
+  .shift-card{font-size:11px;min-height:44px}
+  .successive-guide-note{font-size:12px;padding-top:1px}
+  .successive-working{gap:3px;padding:4px}
+  .successive-correction{font-size:13px}
+  .successive-working p{font-size:15px}
+}
