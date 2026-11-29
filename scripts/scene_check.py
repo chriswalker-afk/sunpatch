@@ -12,6 +12,11 @@ OUT.mkdir(parents=True, exist_ok=True)
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT / "dist")))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 SIZES = [(1920,1080),(1366,768),(1280,720),(1024,768),(844,390)]
+# Default still runs every size. CI shards the same complete suite by viewport.
+if os.getenv("SCENE_VIEWPORT"):
+    requested = tuple(map(int, os.environ["SCENE_VIEWPORT"].split("x")))
+    assert requested in SIZES
+    SIZES = [requested]
 try:
     with sync_playwright() as p:
         options = {"headless": True}
@@ -488,13 +493,13 @@ try:
             def advanced_panel(name,capture=True):
                 panel=page.locator('#object-workbench')
                 assert panel.is_visible()
+                if capture: page.screenshot(path=str(OUT/f"{width}x{height}-advanced-{skill}-{name}.png"),animations="disabled")
                 assert panel.evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1"),(width,height,skill,name,"panel")
                 assert panel.locator('.object-body,.object-head,.document-sheet,.document-lines,.coach-note,.working-note,.shift-picker,.rule-list').evaluate_all("(ns)=>ns.every(n=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1)"),(width,height,skill,name,"content")
                 for btn in panel.locator('.coach-actions button,.shift-card,.shift-page-turn:not([hidden])').all():
                     box=btn.bounding_box()
                     assert box['height']>=44 and (box['width']>=44 or btn.get_attribute('data-coach-action') is not None)
                 check_dialogue(page,width,height)
-                if capture: page.screenshot(path=str(OUT/f"{width}x{height}-advanced-{skill}-{name}.png"),animations="disabled")
             for skill in [12,9,11,8,10]:
                 open_prop(page,'rent')
                 if page.locator('[data-shift-id="8"]').count()==0:
@@ -519,105 +524,7 @@ try:
                         assert page.locator('.shop').get_attribute('data-document')==('receipt' if record else 'invoice')
                         assert page.locator('.ticket-price small').inner_text()!='Base'
                         aria=page.locator('[data-preview=item]').get_attribute('aria-label')
-                        assert 'base ' not in aria.lower() and ' allow the actual arrival, handoff,
-        # departure, and resize cancellation to run after a real settlement.
-        animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
-        animated.goto(f"http://127.0.0.1:{server.server_port}/")
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        animated.locator('.talk-next').click()
-        animated.locator('.talk-next').click()
-        animated.locator('#price').fill('2.50')
-        animated.locator('.confirm').click()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        animated.locator('.talk-next').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
-        animated.locator('.talk-next').click(force=True)
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='presenting'")
-        animated.screenshot(path=str(OUT/"customer-handoff.png"))
-        animated.set_viewport_size({"width":1024,"height":768})
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('.window').get_attribute('data-customer')=='jun'
-        assert animated.locator('#price').input_value()==''
-        assert animated.locator('#handoff-layer svg').count()==0
-        assert animated.locator('.tray .art').is_visible()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        print("PASS animated arrival/departure/handoff and resize cancellation")
-        # Record-only receipt is returned to customer with no flying coin.
-        animated.locator('[data-preview=rent]').click()
-        animated.locator('.shift-page-turn').click()
-        animated.locator('[data-shift-id="10"]').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        animated.locator('#price').fill('30.00')
-        animated.locator('.confirm').click()
-        assert animated.locator('#receipt-status').inner_text()=='RECORDED'
-        assert animated.locator('#handoff-layer .handoff-coin').count()==0
-        animated.wait_for_function("document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('#handoff-layer svg').count()==0
-        print("PASS animated record-only receipt return without coin exchange")
-        assert not errors, errors
-        touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
-        touch.goto(f"http://127.0.0.1:{server.server_port}/")
-        touch.locator("[data-preview=sprig]").tap()
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator("[data-preview=ledger]").tap()
-        assert touch.locator("[aria-expanded=true]").count() == 1
-        assert touch.locator("[data-preview=ledger]").get_attribute("aria-expanded") == "true"
-        touch.locator("[data-preview=policy]").tap()
-        touch.locator("[data-guide-page=supplies]").tap()
-        assert touch.locator("[data-guide-page=supplies]").get_attribute("aria-pressed") == "true"
-        touch.locator("#price").tap()
-        touch.locator("#price").fill("2.50")
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator(".object-close").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        assert touch.locator("#price").input_value() == "2.50"
-        touch.locator("[data-preview=item]").tap()
-        touch.locator("[data-preview=item]").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        touch.locator('.talk-next').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='1'
-        touch.locator('.talk-prev').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='0'
-        assert touch.locator('#price').input_value()=='2.50'
-        touch.locator('[data-calc="5"]').tap()
-        touch.locator('[data-calc="*"]').tap()
-        touch.locator('[data-calc="2"]').tap()
-        touch.locator('[data-calc="="]').tap()
-        assert touch.locator('.calc-value').inner_text()=='10'
-        touch.locator('.confirm').tap()
-        assert touch.locator('.drawer strong').inner_text()=='$97.50'
-        assert touch.locator('.confirm').is_disabled()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
-        touch.locator('[data-preview=rent]').tap()
-        touch.locator('.shift-page-turn').tap()
-        touch.locator('[data-shift-id="11"]').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        touch.locator('[data-preview=item]').tap()
-        assert touch.locator('.document-target dd').inner_text()=='?'
-        touch.locator('.object-close').tap()
-        touch.locator('#price').fill('40.00')
-        touch.locator('.confirm').tap()
-        assert touch.locator('#receipt-status').inner_text()=='RECORDED'
-        print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
-        # Trust failure ends play; replay resets the entire shift.
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
-        for k in range(8):
-            page.locator('#price').fill(str(10+k))
-            page.locator('.confirm').click()
-        assert page.locator('.shop').get_attribute('data-shift')=='failed'
-        assert page.locator('.confirm').is_disabled()
-        assert page.locator('.drawer strong').inner_text()=='$100.00'
-        page.locator('.talk-next').click()
-        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        assert page.locator('.shop').get_attribute('data-shift')=='trading'
-        assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
-        assert not errors, errors
-        browser.close()
-finally:
-    server.shutdown()
-print("PASS scene checks; screenshots are evidence for human review, not a visual approval.")
-+answer not in aria
+                        assert 'base ' not in aria.lower() and '$'+answer not in aria
                         assert page.locator('#price-label').inner_text()==('Record original price' if record else ('Pay total due' if page.locator('#receipt-item').inner_text().startswith('BUY') else 'Charge total due'))
                         assert page.locator('.item-ticket').evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1")
                         open_prop(page,'stock-apple')
@@ -627,83 +534,8 @@ print("PASS scene checks; screenshots are evidence for human review, not a visua
                         assert page.locator('.document-target dd').inner_text()=='?'
                         assert page.locator('.document-target dt').inner_text()==('Original price' if record else 'Total due')
                         assert page.locator('.document-no-payment').count()==(1 if record else 0)
-                        assert ' allow the actual arrival, handoff,
-        # departure, and resize cancellation to run after a real settlement.
-        animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
-        animated.goto(f"http://127.0.0.1:{server.server_port}/")
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        animated.locator('.talk-next').click()
-        animated.locator('.talk-next').click()
-        animated.locator('#price').fill('2.50')
-        animated.locator('.confirm').click()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        animated.locator('.talk-next').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
-        animated.locator('.talk-next').click(force=True)
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='presenting'")
-        animated.screenshot(path=str(OUT/"customer-handoff.png"))
-        animated.set_viewport_size({"width":1024,"height":768})
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('.window').get_attribute('data-customer')=='jun'
-        assert animated.locator('#price').input_value()==''
-        assert animated.locator('#handoff-layer svg').count()==0
-        assert animated.locator('.tray .art').is_visible()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        print("PASS animated arrival/departure/handoff and resize cancellation")
-        assert not errors, errors
-        touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
-        touch.goto(f"http://127.0.0.1:{server.server_port}/")
-        touch.locator("[data-preview=sprig]").tap()
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator("[data-preview=ledger]").tap()
-        assert touch.locator("[aria-expanded=true]").count() == 1
-        assert touch.locator("[data-preview=ledger]").get_attribute("aria-expanded") == "true"
-        touch.locator("[data-preview=policy]").tap()
-        touch.locator("[data-guide-page=supplies]").tap()
-        assert touch.locator("[data-guide-page=supplies]").get_attribute("aria-pressed") == "true"
-        touch.locator("#price").tap()
-        touch.locator("#price").fill("2.50")
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator(".object-close").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        assert touch.locator("#price").input_value() == "2.50"
-        touch.locator("[data-preview=item]").tap()
-        touch.locator("[data-preview=item]").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        touch.locator('.talk-next').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='1'
-        touch.locator('.talk-prev').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='0'
-        assert touch.locator('#price').input_value()=='2.50'
-        touch.locator('[data-calc="5"]').tap()
-        touch.locator('[data-calc="*"]').tap()
-        touch.locator('[data-calc="2"]').tap()
-        touch.locator('[data-calc="="]').tap()
-        assert touch.locator('.calc-value').inner_text()=='10'
-        touch.locator('.confirm').tap()
-        assert touch.locator('.drawer strong').inner_text()=='$97.50'
-        assert touch.locator('.confirm').is_disabled()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
-        print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
-        # Trust failure ends play; replay resets the entire shift.
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
-        for k in range(8):
-            page.locator('#price').fill(str(10+k))
-            page.locator('.confirm').click()
-        assert page.locator('.shop').get_attribute('data-shift')=='failed'
-        assert page.locator('.confirm').is_disabled()
-        assert page.locator('.drawer strong').inner_text()=='$100.00'
-        page.locator('.talk-next').click()
-        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        assert page.locator('.shop').get_attribute('data-shift')=='trading'
-        assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
-        assert not errors, errors
-        browser.close()
-finally:
-    server.shutdown()
-print("PASS scene checks; screenshots are evidence for human review, not a visual approval.")
-+answer not in page.locator('.document-sheet').inner_text()
+                        assert '$'+answer not in page.locator('.document-sheet').inner_text()
+                        assert page.locator('.document-sheet').get_by_text('Rate',exact=True).is_visible()
                         advanced_panel('document-'+str(j),j<2 or skill==12)
                         page.locator('.object-close').click()
                     else:
@@ -740,83 +572,7 @@ print("PASS scene checks; screenshots are evidence for human review, not a visua
                     assert page.locator('.working-note').count()==0
                     if doc:
                         for selector in ['.item-ticket','.speech','.receipt']:
-                            assert ' allow the actual arrival, handoff,
-        # departure, and resize cancellation to run after a real settlement.
-        animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
-        animated.goto(f"http://127.0.0.1:{server.server_port}/")
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        animated.locator('.talk-next').click()
-        animated.locator('.talk-next').click()
-        animated.locator('#price').fill('2.50')
-        animated.locator('.confirm').click()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        animated.locator('.talk-next').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
-        animated.locator('.talk-next').click(force=True)
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='presenting'")
-        animated.screenshot(path=str(OUT/"customer-handoff.png"))
-        animated.set_viewport_size({"width":1024,"height":768})
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('.window').get_attribute('data-customer')=='jun'
-        assert animated.locator('#price').input_value()==''
-        assert animated.locator('#handoff-layer svg').count()==0
-        assert animated.locator('.tray .art').is_visible()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        print("PASS animated arrival/departure/handoff and resize cancellation")
-        assert not errors, errors
-        touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
-        touch.goto(f"http://127.0.0.1:{server.server_port}/")
-        touch.locator("[data-preview=sprig]").tap()
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator("[data-preview=ledger]").tap()
-        assert touch.locator("[aria-expanded=true]").count() == 1
-        assert touch.locator("[data-preview=ledger]").get_attribute("aria-expanded") == "true"
-        touch.locator("[data-preview=policy]").tap()
-        touch.locator("[data-guide-page=supplies]").tap()
-        assert touch.locator("[data-guide-page=supplies]").get_attribute("aria-pressed") == "true"
-        touch.locator("#price").tap()
-        touch.locator("#price").fill("2.50")
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator(".object-close").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        assert touch.locator("#price").input_value() == "2.50"
-        touch.locator("[data-preview=item]").tap()
-        touch.locator("[data-preview=item]").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        touch.locator('.talk-next').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='1'
-        touch.locator('.talk-prev').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='0'
-        assert touch.locator('#price').input_value()=='2.50'
-        touch.locator('[data-calc="5"]').tap()
-        touch.locator('[data-calc="*"]').tap()
-        touch.locator('[data-calc="2"]').tap()
-        touch.locator('[data-calc="="]').tap()
-        assert touch.locator('.calc-value').inner_text()=='10'
-        touch.locator('.confirm').tap()
-        assert touch.locator('.drawer strong').inner_text()=='$97.50'
-        assert touch.locator('.confirm').is_disabled()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
-        print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
-        # Trust failure ends play; replay resets the entire shift.
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
-        for k in range(8):
-            page.locator('#price').fill(str(10+k))
-            page.locator('.confirm').click()
-        assert page.locator('.shop').get_attribute('data-shift')=='failed'
-        assert page.locator('.confirm').is_disabled()
-        assert page.locator('.drawer strong').inner_text()=='$100.00'
-        page.locator('.talk-next').click()
-        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        assert page.locator('.shop').get_attribute('data-shift')=='trading'
-        assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
-        assert not errors, errors
-        browser.close()
-finally:
-    server.shutdown()
-print("PASS scene checks; screenshots are evidence for human review, not a visual approval.")
-+answer not in page.locator(selector).inner_text(),(skill,j,selector)
+                            assert '$'+answer not in page.locator(selector).inner_text(),(skill,j,selector)
                     if j==0:
                         page.locator('.confirm').click()
                         assert page.locator('.shop').get_attribute('data-shift')=='trading'
@@ -874,6 +630,19 @@ print("PASS scene checks; screenshots are evidence for human review, not a visua
         assert animated.locator('.tray .art').is_visible()
         assert animated.locator('.drawer strong').inner_text()=='$97.50'
         print("PASS animated arrival/departure/handoff and resize cancellation")
+        # Exercise record-only receipt return with normal motion enabled.
+        animated.locator('[data-preview=rent]').click()
+        animated.locator('.shift-page-turn').click()
+        animated.locator('[data-shift-id="10"]').click()
+        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+        animated.locator('#price').fill('30.00')
+        animated.locator('.confirm').click()
+        assert animated.locator('#receipt-status').inner_text()=='RECORDED'
+        assert animated.locator('#handoff-layer .handoff-art').count()==1
+        assert animated.locator('#handoff-layer .handoff-coin').count()==0
+        animated.wait_for_function("document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
+        assert animated.locator('#handoff-layer svg').count()==0
+        print("PASS animated record-only receipt return without coin exchange")
         assert not errors, errors
         touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
         touch.goto(f"http://127.0.0.1:{server.server_port}/")
@@ -909,6 +678,16 @@ print("PASS scene checks; screenshots are evidence for human review, not a visua
         assert touch.locator('.confirm').is_disabled()
         touch.locator('.talk-next').tap()
         touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
+        touch.locator('[data-preview=rent]').tap()
+        touch.locator('.shift-page-turn').tap()
+        touch.locator('[data-shift-id="11"]').tap()
+        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+        touch.locator('[data-preview=item]').tap()
+        assert touch.locator('.document-target dd').inner_text()=='?'
+        touch.locator('.object-close').tap()
+        touch.locator('#price').fill('40.00')
+        touch.locator('.confirm').tap()
+        assert touch.locator('#receipt-status').inner_text()=='RECORDED'
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         # Trust failure ends play; replay resets the entire shift.
         page.goto(f"http://127.0.0.1:{server.server_port}/")

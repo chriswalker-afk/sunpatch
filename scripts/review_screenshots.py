@@ -1,0 +1,46 @@
+"""Read-only review sheets from actual Chromium PNGs. Original files remain unchanged.
+Log-encoded JPEGs allow visual inspection if the ZIP is too large to extract locally."""
+import base64
+import hashlib
+import io
+import os
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+root = Path("artifacts/scene")
+size = os.environ["SCENE_VIEWPORT"]
+w,h=map(int,size.split("x"))
+def emit(label, names, crop=None, thumbw=520, columns=3):
+    images=[]
+    for name in names:
+        path=root / (size+"-advanced-"+name+".png")
+        if not path.exists():
+            print("QA_MISSING",label,name)
+            continue
+        with Image.open(path) as raw:
+            assert raw.size==(w,h)
+            im=raw.convert("RGB")
+        if crop:
+            im=im.crop(tuple(int(v*n) for v,n in zip(crop,(w,h,w,h))))
+        im.thumbnail((thumbw,560),Image.Resampling.LANCZOS)
+        images.append((name,im))
+    if not images: return
+    rh=max(im.height for _,im in images)+23
+    sheet=Image.new("RGB",(thumbw*columns,((len(images)+columns-1)//columns)*rh),"#efe5ce")
+    draw=ImageDraw.Draw(sheet)
+    for k,(name,im) in enumerate(images):
+        x=k%columns*thumbw;y=k//columns*rh
+        draw.text((x+4,y+4),size+" "+name,fill="#4b4030")
+        sheet.paste(im,(x,y+23))
+    out=io.BytesIO();sheet.save(out,format="JPEG",quality=69,optimize=True)
+    raw=out.getvalue();data=base64.b64encode(raw).decode()
+    print("QA_START",label,len(data),hashlib.sha256(raw).hexdigest(),flush=True)
+    for k in range(0,len(data),3000):
+        print("QA_B64",label,k//3000,data[k:k+3000],flush=True)
+    print("QA_END",label,flush=True)
+
+emit("overview",["12-selector-first","12-selector"]+[str(n)+"-document-0" for n in range(8,12)]+["12-forward-0","12-forward-1","12-document-2","12-document-4"]+[str(n)+"-complete" for n in range(8,13)],thumbw=610)
+crop=(.105,0,.49,.54) if w==844 else (.12,0,.48,.69)
+for n in range(8,12):
+    emit("shift-"+str(n),[str(n)+"-"+s for s in ("document-0","document-1","guide-0","guide-1","multiplier-0","multiplier-1","calculate-0","calculate-1","independent-2","correction")],crop,thumbw=450)
+emit("mixed",["12-"+s for s in ("document-2","document-3","document-4","document-5","independent-0","independent-2","correction")],crop,thumbw=450)
