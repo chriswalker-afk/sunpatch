@@ -81,7 +81,7 @@ try:
             assert target.locator('.speech').evaluate("(n)=>n.getBoundingClientRect().bottom <= n.closest('.window').getBoundingClientRect().bottom+1"), (width,height,key,"speech clipped")
             assert target.locator('.object-close').bounding_box()["height"] >= 44
             assert target.locator('#price').input_value() == '2.50'
-        keys = ['policy','apple','ledger','sprig','stock-apple','stock-spade','trust','clock','rent','sign','radio']
+        keys = ['policy','item','ledger','sprig','stock-apple','stock-spade','trust','clock','rent','sign','radio']
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
             for key in keys:
@@ -144,6 +144,81 @@ try:
         assert page.locator('[data-guide-page=supplies]').get_attribute('aria-pressed')=='true'
         assert page.locator('#price').input_value()=='2.50'
         page.locator('.object-close').click()
+        # Customer dialogue, expressions and contextual props at every size.
+        # Each visit contains three readable, manually advanced beats.
+        expected=[("milo","Apple","$5.00","Insect damage","Pay customer"),
+                  ("jun","Seed pack","$6.00","Heritage seeds","Charge customer"),
+                  ("nia","Spade","$20.00","Refurbished equipment","Pay customer"),
+                  ("rafi","Carrot","$2.00","Certified organic","Pay customer")]
+        def check_dialogue(target,width,height):
+            assert target.locator('.speech').evaluate("(n)=>n.getBoundingClientRect().bottom<=n.closest('.window').getBoundingClientRect().bottom+1"), (width,height,"dialogue clipped")
+            # The speech tail deliberately protrudes from the balloon. Measure actual
+            # text and controls, rather than the balloon's decorative pseudo-element.
+            for selector in ['.speech p','.talk-footer','.talk-speaker','.talk-controls']:
+                assert target.locator(selector).evaluate("(n)=>n.scrollHeight<=n.clientHeight+1 && n.scrollWidth<=n.clientWidth+1"), (width,height,selector,"dialogue content overflow")
+            assert target.locator('.speech').evaluate("""n=>{const r=n.getBoundingClientRect();return [...n.querySelectorAll('p,.talk-footer,.talk-key,.talk-speaker')].every(el=>{const b=el.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1;});}"""), (width,height,"dialogue controls outside bubble")
+            for selector in ['.talk-prev','.talk-next']:
+                b=target.locator(selector).bounding_box()
+                assert b["width"]>=44 and b["height"]>=44, (width,height,selector,b)
+            assert target.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
+        for width,height in SIZES:
+            page.set_viewport_size({"width":width,"height":height})
+            for name,item,base,condition,action in expected:
+                assert page.locator('.window').get_attribute('data-customer')==name
+                assert page.locator('.window').get_attribute('data-phase')=='ready'
+                assert page.locator('#item-name').inner_text()==item
+                assert page.locator('#item-base').inner_text()==base
+                assert page.locator('.item-ticket .condition').inner_text()==condition
+                assert page.locator('#price-label').inner_text()==action
+                page.locator('#price').fill('2.50')
+                check_dialogue(page,width,height)
+                page.screenshot(path=str(OUT/f"{width}x{height}-customer-{name}.png"),animations="disabled")
+                open_prop(page,'item')
+                assert page.locator('.inspection-label').get_by_text(condition,exact=True).is_visible()
+                assert_expanded_layout(page,width,height,'item')
+                check_dialogue(page,width,height)
+                page.locator('.talk-next').click()
+                assert page.locator('.window').get_attribute('data-beat')=='1'
+                assert page.locator('.window').get_attribute('data-expression')!=name
+                assert page.locator('#object-workbench').is_visible()
+                check_dialogue(page,width,height)
+                page.screenshot(path=str(OUT/f"{width}x{height}-customer-{name}-expression.png"),animations="disabled")
+                page.locator('.talk-prev').click()
+                assert page.locator('.window').get_attribute('data-beat')=='0'
+                assert page.locator('#price').input_value()=='2.50'
+                page.locator('.talk-next').click()
+                page.locator('.talk-next').click()
+                assert page.locator('.talk-next').get_attribute('data-last')=='true'
+                assert page.locator('.window').get_attribute('data-beat')=='2'
+                check_dialogue(page,width,height)
+                page.locator('.talk-next').click()
+                page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
+                assert page.locator('#price').input_value()==''
+                assert page.locator('#object-workbench').is_visible()
+                page.locator('.object-close').click()
+            print(f"PASS customer cast and dialogue {width}x{height}")
+        assert page.locator('.window').get_attribute('data-customer')=='milo'
+        # Full animation path (not reduced-motion): allow the actual arrival, handoff,
+        # departure, and resize cancellation to run. No fake financial settlement.
+        animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
+        animated.goto(f"http://127.0.0.1:{server.server_port}/")
+        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
+        animated.locator('.talk-next').click()
+        animated.locator('.talk-next').click()
+        animated.locator('#price').fill('7.00')
+        animated.locator('.talk-next').click()
+        animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
+        animated.locator('.talk-next').click(force=True)
+        animated.wait_for_function("document.querySelector('.window').dataset.phase==='presenting'")
+        animated.screenshot(path=str(OUT/"customer-handoff.png"))
+        animated.set_viewport_size({"width":1024,"height":768})
+        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
+        assert animated.locator('.window').get_attribute('data-customer')=='jun'
+        assert animated.locator('#price').input_value()==''
+        assert animated.locator('#handoff-layer svg').count()==0
+        assert animated.locator('.tray .art').is_visible()
+        assert animated.locator('.drawer strong').inner_text()=='$100.00'
+        print("PASS animated arrival/departure/handoff and resize cancellation")
         assert not errors, errors
         touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
         touch.goto(f"http://127.0.0.1:{server.server_port}/")
@@ -161,9 +236,14 @@ try:
         touch.locator(".object-close").tap()
         assert touch.locator("#object-workbench").is_hidden()
         assert touch.locator("#price").input_value() == "2.50"
-        touch.locator("[data-preview=apple]").tap()
-        touch.locator("[data-preview=apple]").tap()
+        touch.locator("[data-preview=item]").tap()
+        touch.locator("[data-preview=item]").tap()
         assert touch.locator("#object-workbench").is_hidden()
+        touch.locator('.talk-next').tap()
+        assert touch.locator('.window').get_attribute('data-beat')=='1'
+        touch.locator('.talk-prev').tap()
+        assert touch.locator('.window').get_attribute('data-beat')=='0'
+        assert touch.locator('#price').input_value()=='2.50'
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         browser.close()
 finally:
