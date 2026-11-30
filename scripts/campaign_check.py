@@ -6,7 +6,8 @@ KEY="sunpatch.campaign.v1"
 def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout):
     for width,height in sizes:
         errors=[]
-        p=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce",has_touch=width==844)
+        context=browser.new_context(viewport={"width":width,"height":height},reduced_motion="reduce",has_touch=width==844)
+        p=context.new_page()
         p.on("pageerror",lambda e:errors.append(str(e)))
         def ready():
             p.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
@@ -109,7 +110,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             p.reload();ready();resume();assert saved()==unchanged
             assert p.locator('.day-tag').inner_text()=='Day 2'
             # A second tab cannot overwrite the active slot, even with valid data.
-            other=p.context.new_page()
+            other=context.new_page()
             try:
                 other.goto(url)
                 other.wait_for_function("!document.querySelector('.confirm').disabled")
@@ -142,7 +143,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             assert replay()['day']==1
             print(f"PASS campaign progression, reload boundaries, tax, history, isolation, conflict, trust failure, recovery {width}x{height}")
             assert not errors,errors
-        finally:p.close()
+        finally:context.close()
         # Quota failure: the player can play, but the UI must never claim saved.
         p=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
         try:

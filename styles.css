@@ -493,3 +493,18 @@
 }
 
 @media(max-height:650px) and (orientation:landscape){.rent-bill [data-campaign-status]{grid-area:menu;font-size:12px}}
+
+/* PR14 acceptance: the history spread must fit the compact reading bay with
+   full-sized previous/next targets, readable values, and no overflow. */
+.campaign-history{display:grid;align-items:stretch}
+.campaign-history .ledger-pages{justify-content:space-between;min-width:0}
+.campaign-history .ledger-key{flex:0 0 44px}
+@media(max-height:440px) and (orientation:landscape){
+  .campaign-history{padding:2px 3px;gap:0;line-height:1.05}
+  .campaign-history [data-history-day]{font-size:11px;line-height:1.08}
+  .campaign-history .campaign-accounts{gap:0 5px}
+  .campaign-history .account-line{padding:0;gap:0;line-height:1.05}
+  .campaign-history .account-line span{font-size:10px}
+  .campaign-history .account-line b{font-size:13px}
+  .campaign-history small{letter-spacing:0;font-size:10px;line-height:1.05}
+}
