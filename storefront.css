@@ -61,3 +61,34 @@ p{margin:7px 0}.album-metrics{gap:4px;margin:6px 0}.album-metrics div{padding:4p
 .radio-controls{gap:10px;padding:4px 0}.radio-controls svg{height:70px}
 }
 @media(orientation:portrait){.storefront{display:none}.rotate{display:grid;place-content:center;height:100%;padding:24px;text-align:center}}
+/* PR16 rewards and cosmetics. Nothing below applies until a keepsake is earned or equipped. */
+.shelf .album{position:relative}
+.album-new{position:absolute;top:2%;right:14%;font:800 clamp(12px,1.1vw,18px)/1 system-ui;background:#345745;color:#fff6dc;border:2px solid #fff1ce;border-radius:999px;padding:3px 7px;box-shadow:0 2px #24392d}
+.album-new[hidden]{display:none}
+.choices button .stars{display:block;margin-top:2px;font-size:1.05em;letter-spacing:.12em;color:#7a5522}
+.pager{border-top:2px solid #c8ad82;padding-top:9px;margin-bottom:2px}
+.progress-note{background:#fff8e2;border:1px dashed #8a6a40;border-radius:6px;padding:6px 10px}
+.star-grid{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.star-grid li{display:flex;flex-direction:column;align-items:center;background:#fff7de;border:1px solid #ad9a6d;border-radius:5px;padding:6px 2px;box-shadow:1px 2px #b9aa7c66}
+.star-grid span{font-size:.85em;color:#5c593d;font-weight:600}.star-grid b{font-size:1.15em;letter-spacing:.08em;color:#7a5522}
+.clear-progress{display:block;margin:4px 0 0 auto;padding:6px 14px;font-size:.9em}
+.keepsake-grid{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.keepsake-grid li{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff7de;border:1px solid #ad9a6d;border-radius:6px;padding:5px;box-shadow:1px 2px #b9aa7c66;text-align:center}
+.keepsake-grid svg{width:100%;height:clamp(46px,9vh,96px);flex:none;filter:drop-shadow(1px 2px 1px #5f482e44)}
+.keepsake-grid li[data-state=locked] svg{filter:grayscale(1) brightness(.35);opacity:.32}
+.keepsake-grid strong{font:bold 1em Georgia,serif;color:#345745;line-height:1.1}
+.keepsake-grid .slot-name{font-size:.78em;color:#5c593d;font-weight:600;letter-spacing:.02em}
+.keepsake-grid .earn{margin:0;font-size:.85em;color:#4b4535;line-height:1.15}
+.keepsake-grid button{width:100%;padding:4px;margin-top:auto}
+.keepsake-grid button[aria-pressed=true]{background:#d1debd;border-color:#4d6b52}
+/* Shop sign paint: storefront nameboard only (the OPEN/CLOSED status sign never changes). */
+:root[data-keepsake-sign=sage-enamel] h1{background:linear-gradient(#5f8466,#466a4f);color:#fbf3d6;border-color:#2f4a37;box-shadow:0 5px #2f4a37,inset 0 0 0 2px #8fb08e}
+:root[data-keepsake-sign=terracotta] h1{background:linear-gradient(#a85a3c,#8a4430);color:#fff1d8;border-color:#5f2e20;box-shadow:0 5px #5f2e20,inset 0 0 0 2px #d38a62}
+@media(max-height:450px){
+.choices button .stars{display:inline;margin:0 0 0 6px;font-size:1em}
+.pager{padding-top:5px}
+.star-grid{gap:4px;margin:6px 0}.star-grid li{padding:2px}
+.keepsake-grid{gap:4px;margin:3px 0}.keepsake-grid li{padding:2px 3px;gap:0}.keepsake-grid svg{height:34px}
+.keepsake-grid .slot-name{display:none}.keepsake-grid strong{font-size:15px}.keepsake-grid .earn{font-size:14px}
+.album-new{font-size:11px;padding:2px 5px;right:8%}
+}

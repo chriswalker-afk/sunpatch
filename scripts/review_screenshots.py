@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-")) else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-","rewards-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -69,3 +69,6 @@ emit("campaign-recovery",["campaign-"+n for n in ("failure","corrupt","unsaved")
 emit("storefront-home",["storefront-"+n for n in ("empty","saved","corrupt","returned","return-sign")],thumbw=610)
 emit("storefront-objects",["storefront-"+n for n in ("training","handbook-second","handbook-extra","progress","album","settings","motion-on","guide")],thumbw=610)
 emit("storefront-entry",["storefront-"+n for n in ("setup","confirmation","replacement-confirmation","resumed","unsaved-sign","unavailable-sign")],thumbw=610)
+emit("rewards-earn",["rewards-"+n for n in ("ledger-two-stars","unlock","storefront-new","handbook-stars","campaign-unlock")],thumbw=610)
+emit("rewards-album",["rewards-"+n for n in ("album-campaign","album-stars","album-keepsakes","album-equipped","album-set-a","album-set-b","album-invalid","album-clear-confirm","album-unavailable")],thumbw=610)
+emit("rewards-cosmetics",["rewards-"+n for n in ("storefront-sage","storefront-set-a","storefront-set-b","guide-set-a","shop-set-a","shop-set-b","sprig-set-a","sprig-set-b")],thumbw=610)
