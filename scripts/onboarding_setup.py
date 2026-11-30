@@ -26,3 +26,5 @@ def open_day(page, tap=False):
         else:
             sign.click()
         page.wait_for_function("!document.querySelector('.shop').dataset.shopClosed")
+        # Move the pointer off the sign so its hover hint is not left showing for later checks.
+        page.mouse.move(1, 1)
