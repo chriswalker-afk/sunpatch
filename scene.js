@@ -16,6 +16,8 @@ import {documentView} from './visit-pricing.js';
 import {VISITS,dollars} from './visits.js';
 import {localProgressStore,PROGRESS_KEY,awardShift,awardCampaign,starsFor,starText,starLabel,keepsake} from './progress.js';
 import {applyKeepsakes,sprigHref,flagNewKeepsake} from './keepsakes.js';
+import {createSoundPlayer,cuesFor,readSound,writeSound,SOUND_KEY} from './sound.js';
+import {localCompletions,completionFor} from './completions.js';
 // PR03: one non-modal object at a time; customer visits drive the inspection details.
 const shop = document.querySelector('.shop');
 const wall = document.querySelector('.backwall');
@@ -35,13 +37,25 @@ shop.dataset.motion=motion;
 let currentVisit = VISITS[0];
 let shift=createShift(), ready=false, working=null, receiptPage=0, tutorial=createTutorial();
 const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm'), receiptStatus=shop.querySelector('#receipt-status');
-const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){if(key==='=')guideEvent({type:'equals',...result});}});
+const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){sound.event({type:'key'});if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
 const store=localCampaignStore(()=>window.localStorage);
 // PR16: rewards live in a separate record; the campaign slot is never touched here.
 const progressStore=localProgressStore(()=>window.localStorage);
 let progress=progressStore.read(), keepsakeNews=[], keepsakeNoteOpen=false;
 applyKeepsakes(document.documentElement,progress.record);
+// PR17: audio (off by default) and exploratory completion ticks; both cosmetic.
+const sound=createSoundPlayer({storage:()=>window.localStorage});
+const completions=localCompletions(()=>window.localStorage);
+const BANDS=['critical','struggling','healthy','thriving'];
+function syncSoundState(){const s=readSound(()=>window.localStorage);if(s.on)document.documentElement.dataset.sound=s.volume;else delete document.documentElement.dataset.sound;const r=shop.querySelector('[data-preview=radio]');r?.setAttribute('aria-label','Radio and settings, sound '+(s.on?'on':'off'));}
+// Hints show on hover, tap and user keyboard focus; programmatic focus
+// restoration keeps the outline but never pops a hint over neighbours.
+let navKeyAt=-1e9;
+document.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key.startsWith('Arrow'))navKeyAt=performance.now();},true);
+document.addEventListener('focusin',e=>{const prop=e.target.closest?.('.prop');if(prop&&performance.now()-navKeyAt>300)prop.dataset.quietFocus='true';},true);
+document.addEventListener('focusout',e=>{e.target.closest?.('.prop')?.removeAttribute('data-quiet-focus');},true);
+document.addEventListener('pointerdown',e=>{e.target.closest?.('.prop')?.removeAttribute('data-quiet-focus');},true);
 let slot=store.read(), campaign=null, parked=slot.campaign||null, saveStatus=slot.status, campaignMessage='';
 let historyIndex=0, archiveIndex=0, leaseRelease=null, lease=false, leasePending=false, leaseUnavailable=false;
 const saveLabels={ok:'Saved on this device',empty:'No saved campaign',invalid:'Save unreadable',unavailable:'Storage unavailable',unsaved:'Not saved',conflict:'Save in use or changed'};
@@ -78,7 +92,7 @@ window.addEventListener('storage',e=>{
   else{slot=store.read();parked=slot.campaign||null;saveStatus=slot.status;if(active==='rent')render();}
 });
 
-window.addEventListener('storage',e=>{if(e.key!==PROGRESS_KEY&&e.key!==null)return;progress=progressStore.read();applyKeepsakes(document.documentElement,progress.record);syncCoach();});
+window.addEventListener('storage',e=>{if(e.key===SOUND_KEY||e.key===null){syncSoundState();if(active==='radio')render();}if(e.key!==PROGRESS_KEY&&e.key!==null)return;progress=progressStore.read();applyKeepsakes(document.documentElement,progress.record);syncCoach();});
 const chosen=()=>activeShift(shift);
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let daySettings={seed:freshSeed(),maths:'mixed',cashLevel:'standard'};
@@ -209,10 +223,10 @@ function describe(id) {
       if(rentView==='rent')return rentNotice();
       if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button><button class="economy-paper-key generated-key" type="button" data-generated-menu>Generated day</button><button type="button" class="economy-paper-key" data-campaign-menu>Campaign</button><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div></div>'};
       if(['generated','campaign-settings'].includes(rentView))return {kind:'generated-menu',title:rentView==='campaign-settings'?'Plan a campaign':'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>'+(rentView==='campaign-settings'?'Review start':'Open shop')+'</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
-      return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
+      return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span><span class="sr-only">'+(x.training?', Shift '+x.id+': '+x.title:', '+x.title)+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
     case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(campaign&&isClosed()?'Campaign closed. Ring for choices.':shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p><button type="button" class="economy-paper-key" data-storefront>Return to storefront</button></div>'};
-    case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings"><p>Radio is quiet.</p><button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
+    case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings">'+soundControls()+'<button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
     default: throw new Error('Unknown scene object: '+id);
   }
 }
@@ -224,11 +238,11 @@ function render() {
   pageTurn.hidden=content.kind!=='shifts'&&!ledgerTurn;
   if(ledgerTurn){
     const tab=ledgerView==='accounts'?['Receipts ›','Show economy receipts']:campaign&&ledgerView==='receipts'?['History ›','Show campaign history']:campaign&&ledgerView==='history'?['Archive ›','Show archived receipts']:['‹ Accounts','Show economy accounts'];
-    pageTurn.textContent=tab[0];pageTurn.setAttribute('aria-label',tab[1]);
+    pageTurn.textContent=tab[0];pageTurn.setAttribute('aria-label',tab[0].replace(/[‹›]/g,'').trim()+', '+tab[1].toLowerCase());
     delete workbench.dataset.shiftPage;
   }else if(!pageTurn.hidden){
     pageTurn.textContent=shiftPage===0?'8–12 ›':'‹ 1–7';
-    pageTurn.setAttribute('aria-label',shiftPage===0?'Show training shifts 8 to 12':'Show practice and training shifts 1 to 7');
+    pageTurn.setAttribute('aria-label',shiftPage===0?'8–12, show training shifts 8 to 12':'1–7, show practice and training shifts 1 to 7');
     workbench.dataset.shiftPage=String(shiftPage+1);
   }else delete workbench.dataset.shiftPage;
   body.innerHTML = content.html; // Trusted, local fixtures only; never insert player input here.
@@ -397,6 +411,14 @@ body.addEventListener('click', event => {
     render();
     body.querySelector('[data-guide-page="'+guidePage+'"]').focus({preventScroll:true});
   }
+  const soundKey=event.target.closest('.sound-switch,.volume-key');
+  if(soundKey&&active==='radio'){
+    const s=readSound(()=>window.localStorage),next=soundKey.classList.contains('sound-switch')?{...s,on:!s.on}:{on:s.on,volume:soundKey.dataset.volume};
+    writeSound(()=>window.localStorage,next);syncSoundState();render();
+    body.querySelector(soundKey.classList.contains('sound-switch')?'.sound-switch':'[data-volume="'+next.volume+'"]')?.focus({preventScroll:true});
+    if(next.on)sound.play(['key']);
+    return;
+  }
   const toggle = event.target.closest('.motion-switch');
   if (toggle && active==='radio') {
     motion = motion==='reduced'?'system':'reduced';
@@ -461,6 +483,10 @@ function chooseShift(id,options={}){
   customerController.switchVisits(next.visits);
   byId.get('rent').focus({preventScroll:true});
 }
+function soundControls(){
+  const s=readSound(()=>window.localStorage);
+  return '<p class="radio-status" data-sound-status>'+(s.on?'Sound on · '+s.volume:'Radio is quiet.')+'</p><button type="button" class="sound-switch" aria-pressed="'+s.on+'">Sound <span class="switch-state">'+(s.on?'On':'Off')+'</span></button><div class="volume-keys" role="group" aria-label="Volume">'+['quiet','medium','clear'].map(v=>'<button type="button" class="volume-key" data-volume="'+v+'" aria-pressed="'+(s.volume===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div>';
+}
 function keepsakeLine(){return 'New keepsake: '+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'. Equip it in the album.';}
 function keepsakeNote(tag){return '<'+tag+' class="keepsake-note" data-keepsake-note><span class="keepsake-full">New keepsake: <b>'+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'</b><span class="keepsake-hint">. Equip it in the album.</span></span><span class="keepsake-short" aria-hidden="true">New keepsake'+(keepsakeNews.length>1?'s':'')+'!</span></'+tag+'>';}
 function ledgerStars(){const n=starsFor({phase:shift.phase,completed:shift.completedVisits,firstAttemptCorrect:shift.firstAttemptCorrect,visits:chosen().visits.length});return '<span class="ledger-stars" data-stars="'+n+'" aria-label="'+starLabel(n)+'">'+starText(n)+'</span>';}
@@ -494,7 +520,8 @@ function sync(){
   notice.querySelector('.rent-paper > span').textContent=campaign?'Day '+campaign.day:training?'Shift '+selected.id:economy?'Rent':'Practice';
   notice.querySelector('.rent-paper strong').textContent=economy?'$25':'No rent';
   notice.querySelector('.rent-paper small').textContent=campaign&&saveStatus!=='ok'?'Not saved':economy?(shift.failureReason==='trust'?'Not settled':{open:'Due at close',closed:'Paid',failed:'Unpaid'}[shift.economyStatus]):training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
-  notice.setAttribute('aria-label',campaign?'Campaign day '+campaign.day+', '+saveLabel()+', rent '+shift.economyStatus:economy?'Rent notice, '+dollars(shift.rentCents)+', '+shift.economyStatus:'Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
+  // Name comes from the visible notice text; the detail is visually hidden (WCAG 2.5.3).
+  notice.querySelector('.rent-detail').textContent='. '+(campaign?'Campaign day '+campaign.day+', '+saveLabel()+', rent '+shift.economyStatus:economy?'Rent notice, '+dollars(shift.rentCents)+', '+shift.economyStatus:'Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
   notice.querySelector('.prop-tip').textContent=economy?'Rent and shift choices':'Choose a training shift';
   const plant=shop.querySelector('[data-preview=trust]');
   plant.setAttribute('aria-label','Community plant, trust '+shift.trust+' percent');
@@ -511,7 +538,8 @@ function sync(){
   for(const key of Object.keys(STOCK)){
     const summary=stockSummary(shift,key),el=shop.querySelector('[data-preview=stock-'+key+']');
     el.querySelector('.stock-tag b').textContent='×'+summary.quantity;
-    el.setAttribute('aria-label',STOCK[key].name+', '+summary.quantity+' in stock');
+    const tagName=el.querySelector('.stock-tag').firstChild.textContent.trim(), sameName=STOCK[key].name.toLowerCase().includes(tagName.toLowerCase());
+    el.setAttribute('aria-label',(sameName?STOCK[key].name:tagName)+', '+summary.quantity+' in stock'+(sameName?'':', '+STOCK[key].name.toLowerCase()));
     el.querySelector('.prop-tip').textContent=STOCK[key].name+' · '+summary.quantity+' on shelf';
   }
   const bin=byId.get('stock-compost-only'), discarded=quantityOf(compostLots(shift.lots));
@@ -530,8 +558,12 @@ function submit(){
   const previous=campaign;
   const result=campaign?campaignSubmit(campaign,currentVisit.id,price.value):submitPrice(shift,currentVisit.id,price.value);
   if(campaign&&result.campaign!==previous){campaign=result.campaign;saveCampaign();}
+  const bandBefore=trustBand(shift.trust);
   shift=result.state;
   sync();
+  const bandAfter=trustBand(shift.trust),up=BANDS.indexOf(bandAfter)>BANDS.indexOf(bandBefore);
+  sound.play(['confirm',...cuesFor(result.status==='correct'?{type:'correct',direction:currentVisit.item.direction}:{type:result.status}),...cuesFor({type:'band',from:bandBefore,to:bandAfter,up})]);
+  if(bandAfter!==bandBefore){const plantEl=byId.get('trust');plantEl.dataset.grow=up?'up':'down';setTimeout(()=>{if(plantEl.dataset.grow===(up?'up':'down'))delete plantEl.dataset.grow;},1300);}
   if(result.status==='invalid'){
     setReceipt('invalid',result.reason==='precision'?'Use two decimal places.':'Enter a valid amount.');
     price.setAttribute('aria-invalid','true');price.focus({preventScroll:true});return;
@@ -580,11 +612,11 @@ price.addEventListener('input',()=>{
 customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig'||active==='policy'||active?.startsWith('stock-'))render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){if(campaign){const next=campaignAdvance(campaign,visit.id);if(next!==campaign){campaign=next;saveCampaign();}shift=campaign.shift;}else shift=advanceShift(shift,visit.id);if(isClosed()){awardProgress();guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(campaign&&isClosed()){showCampaignStatus();}else if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(!campaign&&shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
+  onNext(visit){if(campaign){const next=campaignAdvance(campaign,visit.id);if(next!==campaign){campaign=next;saveCampaign();}shift=campaign.shift;}else shift=advanceShift(shift,visit.id);if(!isClosed())sound.play(['bell']);if(isClosed()){awardProgress();const tick=completionFor({shiftId:chosen().id,phase:shift.phase,failureReason:shift.failureReason,campaign:!!campaign});if(tick)completions.record(tick);sound.play([...cuesFor({type:'close',phase:shift.phase}),...(keepsakeNews.length?['keepsake']:[])]);guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(campaign&&isClosed()){showCampaignStatus();}else if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(!campaign&&shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
   onClosed(){if(campaign){showCampaignStatus();return true;}return false;},
   onReplay(){shift=createShift(shift.shiftId,{definition:shift.generatedDay});working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
-sync();
+sync();syncSoundState();
 
 
 const entry=entryIntent(location.search);

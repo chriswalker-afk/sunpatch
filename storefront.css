@@ -92,3 +92,19 @@ p{margin:7px 0}.album-metrics{gap:4px;margin:6px 0}.album-metrics div{padding:4p
 .keepsake-grid .slot-name{display:none}.keepsake-grid strong{font-size:15px}.keepsake-grid .earn{font-size:14px}
 .album-new{font-size:11px;padding:2px 5px;right:8%}
 }
+/* PR17: radio sound controls, completion ticks, restrained ambient motion. */
+.radio-controls>div{display:grid;gap:8px;flex:1;min-width:0}
+.radio-controls .radio-status{margin:0}
+.volume-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sound-switch[aria-pressed=true],.volume-key[aria-pressed=true],.motion-switch[aria-pressed=true]{background:#d1debd;border-color:#4d6b52}
+.choices .tick{display:block;margin-top:2px;font-size:.85em;color:#3f6146}
+@media(prefers-reduced-motion:no-preference){
+.window svg{animation:sway 7s ease-in-out infinite alternate;transform-origin:bottom center}
+.window svg:nth-child(2){animation-delay:-2.3s}.window svg:nth-child(3){animation-delay:-4.6s}
+}
+@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+:root[data-motion=reduced] *,:root[data-motion=reduced] *::before,:root[data-motion=reduced] *::after{animation:none!important;transition:none!important}
+@media(max-height:450px){
+.radio-controls>div{gap:4px}.volume-keys{gap:4px}.choices .tick{display:inline;margin-left:6px}
+}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

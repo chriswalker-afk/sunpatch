@@ -3,8 +3,11 @@ import {campaignSummary} from './campaign.js';
 import {TRAINING_SHIFTS} from './training-shifts.js';
 import {shopURL,readMotion,writeMotion} from './navigation.js';
 import {localProgressStore,PROGRESS_KEY,KEEPSAKES,SLOT_NAMES,equip,starText,starLabel} from './progress.js';
+import {readSound,writeSound,createSoundPlayer,SOUND_KEY} from './sound.js';
+import {localCompletions,COMPLETIONS_KEY} from './completions.js';
 import {applyKeepsakes,sprigHref,windowPlantHrefs,keepsakeArt,hasNewKeepsake,clearNewKeepsake} from './keepsakes.js';
 const $=id=>document.getElementById(id),storage=()=>window.localStorage,store=localCampaignStore(storage),progressStore=localProgressStore(storage),panel=$('panel'),body=$('panel-body');
+const sound=createSoundPlayer({storage}),completions=localCompletions(storage);
 let slot,progress,trigger,bookPage=0,albumPage=0,confirmingClear=false;
 const go=intent=>location.assign(shopURL(intent));
 function refresh(){slot=store.read();const c=slot.campaign;$('slot-status').textContent=c?'Day '+c.day+' · Trust '+c.shift.trust+'% · '+({complete:'Rent paid',failed:'Ended',settled:'Trade settled',trading:'Shop open'}[c.shift.phase]||c.shift.phase):({empty:'No saved campaign',invalid:'Unreadable or incompatible save',unavailable:'Storage unavailable'}[slot.status]);$('continue').disabled=!c;}
@@ -29,7 +32,11 @@ function book(){
     const n=progress.record.stars[String(shift.id)],b=button('Shift '+shift.id+' · '+shift.title,()=>go(String(shift.id)));
     const stars=document.createElement('span');stars.className='stars';stars.setAttribute('aria-hidden','true');stars.textContent=starText(n);b.append(stars);
     b.setAttribute('aria-label','Shift '+shift.id+' · '+shift.title+', '+starLabel(n));grid.append(b);}}
-  else for(const [id,label] of [['practice','Original practice'],['economy','Shop economy'],['economy-tight','Cash-short day'],['generated','Generated day']])grid.append(button(label,()=>go(id)));
+  else{const done=completions.read().done;for(const [id,label] of [['practice','Original practice'],['economy','Shop economy'],['economy-tight','Cash-short day'],['generated','Generated day']]){
+    // Option C: completion ticks only, no stars or keepsakes for exploratory modes.
+    const b=button(label,()=>go(id));b.dataset.completion=id;
+    if(done.includes(id)){const tick=document.createElement('span');tick.className='tick';tick.setAttribute('aria-hidden','true');tick.textContent='✓ Done';const sr=document.createElement('span');sr.className='sr-only';sr.textContent=', completed';b.append(tick,sr);}
+    grid.append(b);}}
   body.append(grid);pager(['Shifts 1–6','Shifts 7–12','Other practice'],bookPage,i=>{bookPage=i;book();});
 }
 function campaignPage(){
@@ -80,9 +87,21 @@ function album(){
 $('continue').onclick=()=>{refresh();if(slot.campaign)go('resume');};$('new').onclick=()=>go('new');
 $('training').onclick=()=>open('training','Shopkeeper’s handbook',()=>{bookPage=0;progress=progressStore.read();book();});
 $('progress').onclick=()=>{clearNewKeepsake();refreshProgress();open('progress','Community album',()=>{albumPage=0;confirmingClear=false;album();});};
-$('settings').onclick=()=>open('settings','Workshop radio',()=>{const controls=document.createElement('div');controls.className='radio-controls';const details=document.createElement('div'),quiet=document.createElement('p');quiet.textContent='Radio is quiet.';details.append(quiet);controls.append(illustration('assets/home-props.svg#radio'),details);body.append(controls);const b=button('',()=>{const next=readMotion(storage)==='reduced'?'system':'reduced';if(writeMotion(storage,next))draw();else paragraph('Settings could not be saved.');});function draw(){const v=readMotion(storage);document.documentElement.dataset.motion=v;b.textContent='Reduce motion: '+(v==='reduced'?'On':'System');b.setAttribute('aria-pressed',String(v==='reduced'));}draw();details.append(b);});
+$('settings').onclick=()=>open('settings','Workshop radio',()=>{
+  const controls=document.createElement('div');controls.className='radio-controls';const details=document.createElement('div'),status=document.createElement('p');status.className='radio-status';
+  controls.append(illustration('assets/home-props.svg#radio'),details);body.append(controls);
+  const soundButton=button('',()=>{const s=readSound(storage);if(writeSound(storage,{...s,on:!s.on})){draw();if(!s.on)sound.play(['key']);}else paragraph('Settings could not be saved.');});soundButton.className='sound-switch';
+  const volumes=document.createElement('div');volumes.className='volume-keys';volumes.setAttribute('role','group');volumes.setAttribute('aria-label','Volume');
+  for(const v of ['quiet','medium','clear']){const k=button(v[0].toUpperCase()+v.slice(1),()=>{const s=readSound(storage);if(writeSound(storage,{...s,volume:v})){draw();if(s.on)sound.play(['key']);}});k.className='volume-key';k.dataset.volume=v;volumes.append(k);}
+  const b=button('',()=>{const next=readMotion(storage)==='reduced'?'system':'reduced';if(writeMotion(storage,next))draw();else paragraph('Settings could not be saved.');});b.className='motion-switch';
+  function draw(){const s=readSound(storage),v=readMotion(storage);document.documentElement.dataset.motion=v;
+    status.textContent=s.on?'Sound on · '+s.volume:'Radio is quiet.';soundButton.textContent='Sound: '+(s.on?'On':'Off');soundButton.setAttribute('aria-pressed',String(s.on));
+    for(const k of volumes.children)k.setAttribute('aria-pressed',String(k.dataset.volume===s.volume));
+    b.textContent='Reduce motion: '+(v==='reduced'?'On':'System');b.setAttribute('aria-pressed',String(v==='reduced'));syncSound();}
+  details.append(status,soundButton,volumes,b);draw();});
 $('guide').onclick=()=>open('guide','Sprig’s guide',()=>{const steps=[['objects.svg#apple','Inspect goods and their condition.'],['home-props.svg#handbook','Consult the price guide.'],['home-props.svg#calculator','Calculate the fair amount.'],['home-props.svg#till','Confirm at the till, then ring the bell.'],['objects.svg#potplant','Check the ledger, rent and community plant.']];const list=document.createElement('ol');list.className='guide-steps';for(const [art,label] of steps){const li=document.createElement('li');li.append(illustration('assets/'+art),document.createTextNode(label));list.append(li);}body.append(list);});
 $('close').onclick=()=>panel.close();panel.addEventListener('close',()=>trigger?.focus());
 window.addEventListener('pageshow',()=>{refresh();refreshProgress();});
-window.addEventListener('storage',e=>{refresh();if(e.key===PROGRESS_KEY||e.key===null){refreshProgress();if(panel.open&&panel.dataset.object==='progress'&&!confirmingClear)album();}});
-document.documentElement.dataset.motion=readMotion(storage);refresh();refreshProgress();
+function syncSound(){const s=readSound(storage);if(s.on)document.documentElement.dataset.sound=s.volume;else delete document.documentElement.dataset.sound;}
+window.addEventListener('storage',e=>{refresh();if(e.key===SOUND_KEY||e.key===null)syncSound();if((e.key===COMPLETIONS_KEY||e.key===null)&&panel.open&&panel.dataset.object==='training'&&bookPage===2)book();if(e.key===PROGRESS_KEY||e.key===null){refreshProgress();if(panel.open&&panel.dataset.object==='progress'&&!confirmingClear)album();}});
+document.documentElement.dataset.motion=readMotion(storage);syncSound();refresh();refreshProgress();

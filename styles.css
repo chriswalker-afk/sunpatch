@@ -527,3 +527,37 @@
 @media(max-height:440px) and (orientation:landscape){.journal .keepsake-note{margin:0 0 1px;padding:1px 3px;line-height:1.08}}
 @media(max-height:440px) and (orientation:landscape){.journal .keepsake-note .keepsake-full{display:none}.journal .keepsake-note .keepsake-short{display:inline}}
 @media(max-height:440px) and (orientation:landscape){.campaign-slip .keepsake-note .keepsake-full{display:none}.campaign-slip .keepsake-note .keepsake-short{display:inline}}
+
+/* PR17 polish. */
+.prop[data-quiet-focus] .prop-tip{visibility:hidden;opacity:0}
+@media(hover:hover){.prop[data-quiet-focus]:hover .prop-tip{visibility:visible;opacity:1}}
+.sound-switch{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:5px;background:#f0dfba;border:1px solid #917348;border-bottom-width:3px;border-radius:7px;padding:4px 6px;color:#4b3c29;font-size:14px;font-weight:700;cursor:pointer}
+.sound-switch[aria-pressed=true],.motion-switch[aria-pressed=true]{background:#d1debd;border-color:#4d6b52}
+.volume-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.volume-key{min-height:44px;min-width:0;padding:2px;background:#fbf0d4;border:1px solid #917348;border-bottom-width:3px;border-radius:6px;color:#4b3c29;font:700 13px/1.1 system-ui,sans-serif;cursor:pointer}
+.volume-key[aria-pressed=true]{background:#d1debd;border-color:#4d6b52}
+.radio-status{margin:0;font-weight:650}
+:root[data-sound] .radio-dial{color:#fff3c4;text-shadow:0 0 4px #ffe39a}
+:root[data-sound] .radio .radio-dial::after{content:'on';font:800 9px/1 system-ui;margin-left:2px;vertical-align:super}
+/* In-game Reduce motion now matches system reduced motion everywhere. */
+[data-motion=reduced] *,[data-motion=reduced] *::before,[data-motion=reduced] *::after{animation:none!important;transition:none!important}
+/* Restrained additions: plant growth on a trust-band change; keepsake sparkle. */
+@media(prefers-reduced-motion:no-preference){
+.plant[data-grow=up] .art{animation:plant-grow 1.1s ease-out both;transform-origin:bottom center}
+.plant[data-grow=down] .art{animation:plant-droop 1.1s ease-out both;transform-origin:bottom center}
+.shop[data-keepsake-news] .sprig::after{animation:keepsake-sparkle 1.6s ease-out 2 both}
+}
+@keyframes plant-grow{0%{transform:scale(.94)}60%{transform:scale(1.05)}100%{transform:none}}
+@keyframes plant-droop{0%{transform:none}40%{transform:rotate(-3deg) scale(.97)}100%{transform:none}}
+@keyframes keepsake-sparkle{0%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1.1)}100%{opacity:.85;transform:none}}
+.shop[data-keepsake-news] .sprig::after{content:'✦';position:absolute;top:2%;right:8%;font-size:20px;color:#f3c43f;text-shadow:0 0 4px #fff3c4;pointer-events:none;z-index:3}
+@media(max-height:440px) and (orientation:landscape){
+.radio-settings .radio-status{font-size:13px}
+.sound-switch,.volume-key{font-size:13px;padding:2px 4px;min-height:44px}
+.volume-keys{gap:2px}
+}
+@media(max-height:440px) and (orientation:landscape){.radio-settings .radio-status{display:none}}
+@media(max-height:440px) and (orientation:landscape){.radio-detail{grid-template-columns:minmax(0,20%) minmax(0,1fr)}.radio-detail .radio-face{min-height:0;padding:4px}.radio-detail .radio-face .radio-grille{height:28px}}
+@media(max-height:440px) and (orientation:landscape){.radio-settings{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center}.radio-settings .sound-switch{grid-row:1;grid-column:1}.radio-settings .motion-switch{grid-row:1;grid-column:2}.radio-settings .volume-keys{grid-row:2;grid-column:1/-1}}
+@media(max-height:440px) and (orientation:landscape){.radio-settings{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.radio-settings .motion-switch,.radio-settings .sound-switch{min-width:0}}
+@media(max-height:440px) and (orientation:landscape){.radio-detail{grid-template-columns:minmax(0,1fr)}.radio-detail .radio-face{display:none}}
