@@ -70,7 +70,7 @@ try:
             assert target.locator('#object-workbench').is_visible(), (key, errors)
             assert target.locator('[data-preview="'+key+'"]').get_attribute("aria-expanded") == "true"
             assert target.locator('[aria-expanded=true]').count() == 1
-        def assert_expanded_layout(target, width, height, key):
+        def assert_expanded_layout(target, width, height, key, expected_price='2.50'):
             panel = target.locator('#object-workbench')
             pbox = panel.bounding_box()
             wall = target.locator('.backwall').bounding_box()
@@ -87,7 +87,7 @@ try:
             assert target.locator('.speech p').evaluate("(n)=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1")
             assert target.locator('.speech').evaluate("(n)=>n.getBoundingClientRect().bottom <= n.closest('.window').getBoundingClientRect().bottom+1"), (width,height,key,"speech clipped")
             assert target.locator('.object-close').bounding_box()["height"] >= 44
-            assert target.locator('#price').input_value() == '2.50'
+            assert target.locator('#price').input_value() == expected_price
         keys = ['policy','item','ledger','sprig','stock-apple','stock-spade','trust','clock','rent','sign','radio']
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
@@ -848,13 +848,13 @@ try:
         }""")
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            def gen_shot(name):
+            def gen_shot(name, expected_price=''):
                 page.screenshot(path=str(OUT/f"{width}x{height}-generated-{name}.png"),animations="disabled")
                 assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
                 for sel in ['.drawer','.item-ticket','.condition','.object-workbench:not([hidden])','.object-workbench:not([hidden]) .object-body','.generated-slip','.day-levels','.seed-row','.day-actions']:
                     assert page.locator(sel).evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"),(width,height,name,sel)
                 if page.locator('#object-workbench').is_visible():
-                    assert_expanded_layout(page,width,height,'generated-'+name)
+                    assert_expanded_layout(page,width,height,'generated-'+name,expected_price)
             def generated_menu():
                 open_prop(page,'rent')
                 if page.locator('[data-shift-menu]').count():
@@ -875,11 +875,14 @@ try:
                     old=seed.input_value()
                     page.locator('[data-new-seed]').click()
                     assert seed.input_value()!=old
+                    seed.fill('4294967295')
+                    gen_shot('long-seed')
                     seed.fill('4294967296')
                     page.locator('[data-start-generated]').click()
                     assert page.locator('[data-day-error]').is_visible()
                     assert seed.get_attribute('aria-invalid')=='true'
                     assert page.locator('.shop').get_attribute('data-training-shift')=='practice'
+                    gen_shot('invalid-seed')
                 seed.fill(str(day['seed']))
                 page.locator('[data-maths-level]').select_option(day['maths'])
                 page.locator('[data-cash-level]').select_option(day['cashLevel'])
@@ -917,7 +920,7 @@ try:
                         assert page.locator('.shop').get_attribute('data-shift')=='trading'
                         assert page.locator('.drawer strong').inner_text()==cash_before
                         assert page.locator('.stock-tag').all_inner_texts()==stock_before
-                        gen_shot(kind+'-correction')
+                        gen_shot(kind+'-correction',gen_money(amount+1))
                         page.locator('.object-close').click()
                     if item['direction']=='return' or 'document' in item or 5<=skill<=7:
                         open_prop(page,'item')
@@ -942,7 +945,7 @@ try:
                 assert page.locator('#receipt-status').inner_text()=='RENT PAID'
                 assert page.locator('[data-account=rent] b').inner_text()=='$25.00'
                 assert not page.locator('[data-account=profit] b').inner_text().startswith('−')
-                gen_shot(kind+'-ledger')
+                gen_shot(kind+'-ledger',gen_money(amount))
                 page.locator('.talk-next').click()
                 generated_ready()
                 assert page.locator('.drawer strong').inner_text()==opening
