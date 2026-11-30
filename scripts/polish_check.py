@@ -31,10 +31,11 @@ TIP_OVERLAP="""()=>{const tips=[...document.querySelectorAll('.prop-tip')].filte
  return tips.flatMap(t=>{const r=t.getBoundingClientRect(),own=t.closest('.prop');return [...document.querySelectorAll('.prop')].filter(p=>p!==own&&hit(r,p.getBoundingClientRect())).map(p=>own.dataset.preview+' tip covers '+p.dataset.preview);});}"""
 
 def run_polish(browser,url,sizes,out,answer,money):
+    new_context=getattr(browser,'_plain_new_context',browser.new_context)
     home=urljoin(url,'index.html');shop=urljoin(url,'shop.html')
     for w,h in sizes:
         threshold=16 if h>=700 else 14
-        ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=w==844,reduced_motion='reduce')
+        ctx=new_context(viewport={'width':w,'height':h},has_touch=w==844,reduced_motion='reduce')
         ctx.add_init_script(STUB)
         p=ctx.new_page();errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
@@ -206,14 +207,14 @@ def run_polish(browser,url,sizes,out,answer,money):
         assert not errors,errors
         ctx.close()
         # --- Without Web Audio: the game runs and the radio still works ---
-        bare=browser.new_context(viewport={'width':w,'height':h},reduced_motion='reduce')
+        bare=new_context(viewport={'width':w,'height':h},reduced_motion='reduce')
         bare.add_init_script("delete window.AudioContext;delete window.webkitAudioContext;try{localStorage.setItem('sunpatch.sound.v1','on:clear')}catch{}")
         q=bare.new_page();q_errors=[];q.on('pageerror',lambda e:q_errors.append(str(e)))
         q.goto(shop+'?entry=economy');ready(q);q.locator('#price').fill(ECONOMY[0]);q.locator('#price').press('Enter');phase('settled',q)
         q.locator('.talk-next').click();ready(q);assert not q_errors,q_errors;bare.close()
         # --- Motion: both reduced settings stop everything; allowed motion never moves task controls ---
         for system in (True,False):
-            m=browser.new_context(viewport={'width':w,'height':h},reduced_motion='reduce' if system else 'no-preference')
+            m=new_context(viewport={'width':w,'height':h},reduced_motion='reduce' if system else 'no-preference')
             mp=m.new_page()
             if not system:mp.add_init_script("try{localStorage.setItem('sunpatch.motion.v1','reduced')}catch{}")
             mp.goto(home);mp.locator('#continue').wait_for()
@@ -222,7 +223,7 @@ def run_polish(browser,url,sizes,out,answer,money):
             mp.evaluate("document.querySelector('[data-preview=trust]').dataset.grow='up';document.querySelector('.shop').dataset.keepsakeNews='true'")
             assert mp.evaluate("document.getAnimations().filter(a=>a.playState==='running').length")==0,(w,h,'shop motion',system)
             m.close()
-        live=browser.new_context(viewport={'width':w,'height':h},reduced_motion='no-preference');lp=live.new_page()
+        live=new_context(viewport={'width':w,'height':h},reduced_motion='no-preference');lp=live.new_page()
         lp.goto(home);lp.locator('#continue').wait_for()
         assert lp.evaluate("document.getAnimations().filter(a=>a.playState==='running').length")>=3,'storefront ambient sway'
         before=lp.evaluate("[...document.querySelectorAll('.storefront > button,.shelf button')].map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)})")
@@ -237,9 +238,10 @@ def run_polish(browser,url,sizes,out,answer,money):
 
 def run_audit_sizes(browser,url,out):
     """Zoom targets are supported (gated); other sizes are recorded, failing only if broken."""
+    new_context=getattr(browser,'_plain_new_context',browser.new_context)
     home=urljoin(url,'index.html');shop=urljoin(url,'shop.html')
     for (w,h),kind in [((911,512),'zoom 150% at 1366x768'),((960,540),'zoom 200% at 1920x1080'),((1600,900),'audit'),((1440,900),'audit'),((1536,864),'audit'),((2560,1440),'audit'),((1180,820),'audit'),((932,430),'audit')]:
-        c=browser.new_context(viewport={'width':w,'height':h},reduced_motion='reduce');p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+        c=new_context(viewport={'width':w,'height':h},reduced_motion='reduce');p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
         p.goto(shop);p.wait_for_function("document.querySelector('.window').dataset.phase==='ready'&&!document.querySelector('.confirm').disabled")
         row={'scroll':not p.evaluate('document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight')}
         row['offscreen']=p.evaluate("['.calculator','.register','#price','.confirm','.talk-next','.item-ticket','[data-preview=rent]','[data-preview=trust]'].filter(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1})")
@@ -258,13 +260,13 @@ def run_audit_sizes(browser,url,out):
         c.close()
     # Below the minimum: a friendly prompt, never a broken scene.
     for w,h in [(843,390),(844,389),(800,380)]:
-        c=browser.new_context(viewport={'width':w,'height':h});p=c.new_page()
+        c=new_context(viewport={'width':w,'height':h});p=c.new_page()
         for page,main in ((shop,'.shop'),(home,'.storefront')):
             p.goto(page);assert not p.locator(main).is_visible() and p.locator('.rotate').is_visible(),(w,h,page)
             assert 'larger' in p.locator('.rotate').inner_text()
         c.close()
     # WCAG 1.4.12 text spacing and forced colours at 1366x768 (captured for review).
-    c=browser.new_context(viewport={'width':1366,'height':768},reduced_motion='reduce');p=c.new_page()
+    c=new_context(viewport={'width':1366,'height':768},reduced_motion='reduce');p=c.new_page()
     p.goto(shop);p.wait_for_function("!document.querySelector('.confirm').disabled")
     p.add_style_tag(content='*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}')
     clipped=p.evaluate("['#customer-line','#price-label','.item-ticket .ticket-name','.item-ticket .condition','.drawer','#receipt-item'].filter(s=>{const n=document.querySelector(s);return n&&(n.scrollWidth>n.clientWidth+1)})")
@@ -272,7 +274,7 @@ def run_audit_sizes(browser,url,out):
     assert not clipped,clipped
     p.screenshot(path=str(out/'1366x768-polish-text-spacing.png'),animations='disabled')
     p.locator('[data-preview=policy]').click();p.screenshot(path=str(out/'1366x768-polish-text-spacing-guide.png'),animations='disabled');c.close()
-    c=browser.new_context(viewport={'width':1366,'height':768},reduced_motion='reduce',forced_colors='active');p=c.new_page()
+    c=new_context(viewport={'width':1366,'height':768},reduced_motion='reduce',forced_colors='active');p=c.new_page()
     p.goto(shop);p.wait_for_function("!document.querySelector('.confirm').disabled")
     p.locator('#price').focus();p.keyboard.press('Shift+Tab')
     style=p.evaluate("(()=>{const s=getComputedStyle(document.activeElement);return [s.outlineStyle,s.outlineWidth]})()")

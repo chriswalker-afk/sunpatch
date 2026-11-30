@@ -616,3 +616,8 @@
 .radio-settings .volume-keys{grid-column:1/-1}
 @media(min-height:700px){.radio-settings .sound-switch,.radio-settings .motion-switch{grid-row:2}.radio-settings .volume-keys{grid-row:3}}
 @media(max-height:699px){.register .receipt-status{line-height:1;padding-block:0}}
+/* Wider-font safety (CI renders system-ui as DejaVu Sans). */
+.campaign-actions:has([data-campaign-leave]){grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.2fr)}
+@media(max-height:699px){.seed-row{grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}}
+.sound-switch,.motion-switch{gap:3px;padding:3px 4px}
+.sound-switch .switch-state,.motion-switch .switch-state{padding:3px}

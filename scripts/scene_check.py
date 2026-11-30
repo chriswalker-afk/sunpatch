@@ -32,6 +32,7 @@ try:
                 context=_new_context(*args,**kwargs);context.add_init_script(SOUND_ON);return context
             def _sound_page(*args,**kwargs):
                 return _sound_context(*args,**kwargs).new_page()
+            browser._plain_new_context=_new_context  # PR17 journeys set sound themselves
             browser.new_context=_sound_context
             browser.new_page=_sound_page
             print("SOUND ON for inherited journeys", flush=True)
