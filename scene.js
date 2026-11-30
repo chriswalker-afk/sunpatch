@@ -118,7 +118,7 @@ function describe(id) {
     case 'rent': {
       if(rentView==='rent')return rentNotice();
       if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button><button class="economy-paper-key generated-key" type="button" data-generated-menu>Generated day</button><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div></div>'};
-      if(rentView==='generated')return {kind:'generated-menu',title:'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>Open shop</button></div><small class="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
+      if(rentView==='generated')return {kind:'generated-menu',title:'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>Open shop</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
       return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
     case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
@@ -142,6 +142,10 @@ function render() {
     workbench.dataset.shiftPage=String(shiftPage+1);
   }else delete workbench.dataset.shiftPage;
   body.innerHTML = content.html; // Trusted, local fixtures only; never insert player input here.
+  if(content.kind==='generated-menu'){
+    const normal=document.createElement('span');normal.dataset.dayTitle='';normal.textContent=content.title;
+    const status=body.querySelector('[data-day-error]');title.replaceChildren(normal,status);
+  }
 }
 function closeObject({restore=true}={}) {
   if (!active) return;
@@ -180,9 +184,14 @@ for (const trigger of triggers) {
 }
 closeKey.addEventListener('click', () => closeObject());
 pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
+function setDayError(message=''){
+  const status=title.querySelector('[data-day-error]'),normal=title.querySelector('[data-day-title]');
+  if(!status||!normal)return;
+  status.textContent=message;status.hidden=!message;normal.hidden=!!message;
+}
 body.addEventListener('input',event=>{
   if(active==='rent'&&rentView==='generated'&&event.target.matches('[data-day-seed]')){
-    event.target.removeAttribute('aria-invalid');body.querySelector('[data-day-error]').hidden=true;
+    event.target.removeAttribute('aria-invalid');setDayError();
   }
 });
 body.addEventListener('click', event => {
@@ -199,16 +208,16 @@ body.addEventListener('click', event => {
   if(active==='rent'&&event.target.closest('[data-generated-back]')){rentView='economy';render();title.focus({preventScroll:true});return;}
   if(active==='rent'&&rentView==='generated'&&event.target.closest('[data-new-seed]')){
     let next=freshSeed();if(next===validSeed(body.querySelector('[data-day-seed]').value))next=(next+1)>>>0;
-    body.querySelector('[data-day-seed]').value=String(next);body.querySelector('[data-day-error]').hidden=true;
+    body.querySelector('[data-day-seed]').value=String(next);body.querySelector('[data-day-seed]').removeAttribute('aria-invalid');setDayError();
     body.querySelector('[data-day-seed]').focus({preventScroll:true});return;
   }
   if(active==='rent'&&rentView==='generated'&&event.target.closest('[data-start-generated]')){
-    const input=body.querySelector('[data-day-seed]'),seed=validSeed(input.value),message=body.querySelector('[data-day-error]');
-    if(seed===null){message.textContent='Use a seed from 0 to 4294967295.';message.hidden=false;input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
+    const input=body.querySelector('[data-day-seed]'),seed=validSeed(input.value);
+    if(seed===null){setDayError('Seed: 0–4294967295');input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
     input.removeAttribute('aria-invalid');
     daySettings={seed,maths:body.querySelector('[data-maths-level]').value,cashLevel:body.querySelector('[data-cash-level]').value};
     const result=generateDay(daySettings);
-    if(result.status!=='ok'){message.textContent='No feasible day for these settings. Try a new seed.';message.hidden=false;return;}
+    if(result.status!=='ok'){setDayError('Try a new seed');return;}
     chooseShift('generated',{definition:result.shift});return;
   }
   const selection=event.target.closest('[data-shift-id]');
