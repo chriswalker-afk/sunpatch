@@ -31,3 +31,6 @@ Five new independent six-visit shifts complete the percentage curriculum. Missin
 
 ### PR11: shop economy
 Open the wall notice, turn to page two and choose Shop economy. Play a deterministic shop day or a cash-short day. The till shows spendable cash, the ledger separates tax, inventory, cost of sales and profit, and rent is settled once on closing. Returns use the original receipt. Training and practice retain their existing rules. See [PR11](docs/PR11.md).
+
+### PR12: generated shop days
+Open the wall notice, turn to page two, select Shop economy → Generated day. Choose a decimal seed (0–4294967295), simple or mixed mathematics, and starting cash ($100 or $40). Open the shop for eight validated visits. The closing bell replays the same day; the notice lets you choose a new seed. Campaign progression and saves are not included yet. See [PR12](docs/PR12.md).
