@@ -1,4 +1,8 @@
 import {economySummary} from './economy.js';
+import {createCampaign,campaignSubmit,campaignAdvance,campaignRollover,campaignSummary,dailySummary} from './campaign.js';
+import {localCampaignStore,SAVE_KEY} from './campaign-save.js';
+import {problemForVisit} from './visit-pricing.js';
+import {solveProblem} from './percentage-engine.js';
 import {trustBand,communitySummary,customerReaction} from './community.js';
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,activeShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
@@ -29,6 +33,42 @@ let shift=createShift(), ready=false, working=null, receiptPage=0, tutorial=crea
 const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm'), receiptStatus=shop.querySelector('#receipt-status');
 const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
+const store=localCampaignStore(()=>window.localStorage);
+let slot=store.read(), campaign=null, parked=slot.campaign||null, saveStatus=slot.status, campaignMessage='';
+let historyIndex=0, archiveIndex=0, leaseRelease=null, lease=false, leasePending=false, leaseUnavailable=false;
+const saveLabels={ok:'Saved on this device',empty:'No saved campaign',invalid:'Save unreadable',unavailable:'Storage unavailable',unsaved:'Not saved',conflict:'Save in use or changed'};
+function saveLabel(){return saveLabels[saveStatus]||'Not saved';}
+// Keep an exclusive Web Lock while this tab plays the slot. The store also
+// compares the previous raw value/revision before every synchronous commit.
+async function acquireCampaignLease(){
+  if(lease)return true;
+  if(leasePending)return false;
+  if(!navigator.locks?.request){leaseUnavailable=true;return false;}
+  leasePending=true;
+  return new Promise(resolve=>{
+    navigator.locks.request(SAVE_KEY,{mode:'exclusive',ifAvailable:true},lock=>{
+      leasePending=false;
+      if(!lock){resolve(false);return;}
+      lease=true;resolve(true);
+      return new Promise(done=>{leaseRelease=done;});
+    }).catch(()=>{leasePending=false;resolve(false);});
+  });
+}
+function releaseCampaignLease(){
+  lease=false;if(leaseRelease){const release=leaseRelease;leaseRelease=null;release();}
+}
+function saveCampaign({reset=false}={}){
+  parked=campaign;
+  if(!lease){saveStatus=leaseUnavailable?'unavailable':'conflict';return;}
+  const next=store.write(campaign,slot,{reset});
+  saveStatus=next.status;
+  if(next.status==='ok')slot=next;
+}
+window.addEventListener('storage',e=>{
+  if(e.key!==SAVE_KEY&&e.key!==null)return;
+  if(campaign||parked){if(e.newValue!==slot.token){saveStatus='conflict';if(campaign)sync();if(active==='rent')render();}}
+  else{slot=store.read();parked=slot.campaign||null;saveStatus=slot.status;if(active==='rent')render();}
+});
 
 const chosen=()=>activeShift(shift);
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -44,7 +84,42 @@ function rulePage() {
 }
 const moneySigned=n=>n<0?'−'+dollars(-n):dollars(n);
 const account=(label,n,key)=>'<div class="account-line" data-account="'+key+'"><span>'+label+'</span><b>'+moneySigned(n)+'</b></div>';
+function campaignLedger(){
+  const days=[...campaign.history,dailySummary(campaign)];
+  historyIndex=Math.min(historyIndex,days.length-1);
+  const d=days[historyIndex],c=campaignSummary(campaign),past=historyIndex<days.length-1;
+  if(ledgerView==='archive'){
+    archiveIndex=Math.min(archiveIndex,Math.max(0,d.records.length-1));
+    const record=d.records[archiveIndex];
+    return {kind:'ledger',title:'Day '+d.day+' receipts',html:'<div class="ledger-page economy-journal"><div class="ledger-pages"><button type="button" class="ledger-key" data-archive-step="-1" aria-label="Previous archived receipt" '+(archiveIndex===0?'disabled':'')+'>‹</button><div class="economy-receipt-heading"><small>READ ONLY · '+(d.records.length?archiveIndex+1:0)+'/'+d.records.length+'</small><strong>'+(record?record.item:'No entries')+'</strong></div><button type="button" class="ledger-key" data-archive-step="1" aria-label="Next archived receipt" '+(archiveIndex>=d.records.length-1?'disabled':'')+'>›</button></div>'+(record?'<div class="account-receipt">'+account(record.direction==='record'?'Recorded':'Cash change',record.direction==='record'?record.amountCents:record.cashDelta,'archive-cash')+account('Tax change',record.taxDelta||0,'archive-tax')+'<small>'+record.id+'</small></div>':'')+'</div>'};
+  }
+  return {kind:'ledger',title:'History',html:'<div class="ledger-page campaign-history"><div class="ledger-pages"><button type="button" class="ledger-key" data-history-step="-1" aria-label="Previous day" '+(historyIndex===0?'disabled':'')+'>‹</button><strong data-history-day>Day '+d.day+' · '+c.daysSurvived+' survived</strong><button type="button" class="ledger-key" data-history-step="1" aria-label="Next day" '+(historyIndex===days.length-1?'disabled':'')+'>›</button></div><div class="campaign-accounts">'+account('Available',d.availableCents,'history-cash')+account(past?'Tax sent':'Tax owed',past?d.taxRemittedCents:d.taxCents,'history-tax')+account('Profit',d.profitCents,'history-profit')+account('Rent paid',d.rentPaidCents,'history-rent')+'</div><small data-campaign-totals>All: first try '+c.firstAttemptCorrect+'/'+c.completed+' · Happy '+c.satisfied+' · Reassured '+c.reassured+'</small></div>'};
+}
+const campaignButton=(attr,label,disabled=false)=>'<button type="button" class="economy-paper-key" '+attr+(disabled?' disabled':'')+'>'+label+'</button>';
+function campaignPanel(){
+  const status=saveLabel();
+  const actions=(...items)=>'<div class="campaign-actions">'+items.join('')+'</div>';
+  const slip=(title,html)=>({kind:'campaign-menu',title,html:'<div class="campaign-slip">'+html+'</div>'});
+  if(rentView==='campaign-confirm'){
+    return slip('New campaign?', '<p>Start a new shop? This replaces the saved campaign.</p>'+actions(campaignButton('data-campaign-cancel','Cancel'),campaignButton('data-campaign-confirm','Start new')));
+  }
+  if(rentView==='campaign-status'&&campaign){
+    const s=campaign.shift,e=economySummary(s),closed=s.phase==='complete',failed=s.phase==='failed';
+    const headline=failed?(s.failureReason==='trust'?'Trust lost · rent not settled':'Rent unpaid · campaign ended'):closed?'Rent paid · day survived':'Shop open · rent '+dollars(e.rentCents);
+    const note=campaignMessage||(closed?'Next day sends tax '+dollars(e.taxCents):failed?'No automatic replay.':'Available '+dollars(e.availableCents));
+    return slip('Campaign · Day '+campaign.day,'<p class="campaign-status-line" data-campaign-result>'+headline+'</p><p data-campaign-note>'+note+'</p>'+actions(
+      closed?campaignButton('data-campaign-next','Next day'):campaignButton('data-campaign-rent','Rent notice'),
+      campaignButton('data-campaign-leave','Leave to shifts'),campaignButton('data-campaign-menu','Campaign choices'))+'<small role="status" data-save-status>'+status+'</small>');
+  }
+  const resume=campaign||parked;
+  return slip('Campaign shop','<p data-save-status role="status">'+status+(resume?' · Day '+resume.day:'')+'</p>'+actions(
+    campaignButton('data-campaign-resume',resume?'Resume Day '+resume.day:'Resume',!resume),
+    campaignButton('data-campaign-new','New campaign'),
+    campaignButton('data-campaign-reload','Load saved slot',saveStatus!=='conflict'&&saveStatus!=='unsaved'&&saveStatus!=='unavailable'),
+    campaignButton('data-campaign-back','Back')));
+}
 function economyLedger(){
+  if(campaign&&['history','archive'].includes(ledgerView))return campaignLedger();
   const e=economySummary(shift),record=shift.records[receiptPage];
   if(ledgerView==='receipts'){
     const heading='<div class="economy-receipt-heading">'+(record?'<small>'+record.direction.toUpperCase()+' · '+record.id+'</small><strong>'+record.item+'</strong>':'<strong>No entries yet</strong>')+'<small>'+(shift.records.length?receiptPage+1:0)+'/'+shift.records.length+'</small></div>';
@@ -65,7 +140,7 @@ function rentNotice(){
   return {kind:'rent-bill',title:chosen().generated?'Rent · '+chosen().seed:'Rent notice',html:'<div class="rent-bill document-sheet"><div class="rent-stamp" data-rent-status="'+e.status+'">'+state+'</div>'+
     '<dl class="document-lines"><div><dt>Daily rent</dt><dd>'+dollars(e.rentCents)+'</dd></div><div><dt>Available</dt><dd>'+dollars(e.availableCents)+'</dd></div></dl>'+
     '<small>'+(shift.failureReason==='trust'?'Closed for lost trust. Rent was not attempted.':e.status==='failed'?'Not enough available cash. Shop closed.':e.status==='closed'?'Settled once. Tax remains reserved.':'Tax is reserved. Ring bell at close.')+'</small>'+
-    '<button type="button" class="economy-paper-key" data-shift-menu>Shift choices</button></div>'};
+    '<button type="button" class="economy-paper-key" '+(campaign?'data-campaign-status>Campaign':'data-shift-menu>Shift choices')+'</button></div>'};
 }
 function describe(id) {
   if (id.startsWith('stock-')) {
@@ -118,14 +193,15 @@ function describe(id) {
       const c=communitySummary(shift);
       return {kind:'trust',title:'Community plant',html:'<div class="plant-detail" data-health="'+c.band+'">'+art(plantArt())+'<div class="plant-note">'+fact('Community trust',c.trust+'% · '+trustLabel())+'<p data-community="accuracy">First try '+c.firstAttemptCorrect+'/'+c.completed+'</p><p data-community="completion">Served '+c.completed+'/'+chosen().visits.length+'</p><p data-community="satisfaction">Happy '+c.satisfied+' · Reassured '+c.reassured+'</p></div></div>'};
     }
-    case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
+    case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day '+(campaign?.day||1),isClosed()&&campaign?'Closed':'9:00 am',campaign?saveLabel():'The morning shift begins.')};
     case 'rent': {
+      if(['campaign-menu','campaign-status','campaign-confirm'].includes(rentView))return campaignPanel();
       if(rentView==='rent')return rentNotice();
-      if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button><button class="economy-paper-key generated-key" type="button" data-generated-menu>Generated day</button><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div></div>'};
-      if(rentView==='generated')return {kind:'generated-menu',title:'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>Open shop</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
+      if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button><button class="economy-paper-key generated-key" type="button" data-generated-menu>Generated day</button><button type="button" class="economy-paper-key" data-campaign-menu>Campaign</button><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div></div>'};
+      if(['generated','campaign-settings'].includes(rentView))return {kind:'generated-menu',title:rentView==='campaign-settings'?'Plan a campaign':'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>'+(rentView==='campaign-settings'?'Review start':'Open shop')+'</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
       return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
-    case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
+    case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(campaign&&isClosed()?'Campaign closed. Ring for choices.':shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
     case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings"><p>Radio is quiet.</p><button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
     default: throw new Error('Unknown scene object: '+id);
   }
@@ -137,8 +213,8 @@ function render() {
   const ledgerTurn=active==='ledger'&&chosen().economy;
   pageTurn.hidden=content.kind!=='shifts'&&!ledgerTurn;
   if(ledgerTurn){
-    pageTurn.textContent=ledgerView==='accounts'?'Receipts ›':'‹ Accounts';
-    pageTurn.setAttribute('aria-label',ledgerView==='accounts'?'Show economy receipts':'Show economy accounts');
+    const tab=ledgerView==='accounts'?['Receipts ›','Show economy receipts']:campaign&&ledgerView==='receipts'?['History ›','Show campaign history']:campaign&&ledgerView==='history'?['Archive ›','Show archived receipts']:['‹ Accounts','Show economy accounts'];
+    pageTurn.textContent=tab[0];pageTurn.setAttribute('aria-label',tab[1]);
     delete workbench.dataset.shiftPage;
   }else if(!pageTurn.hidden){
     pageTurn.textContent=shiftPage===0?'8–12 ›':'‹ 1–7';
@@ -169,8 +245,8 @@ function openObject(id,{focus=true,toggle=true}={}) {
   active = id;
   lotPage=0;
   if (id==='policy') guidePage='produce';
-  if (id==='rent'){shiftPage=Number(shift.shiftId)>=8?1:0;rentView=chosen().economy?'rent':'shifts';}
-  if (id==='ledger'){receiptPage=Math.max(0,shift.records.length-1);ledgerView='accounts';}
+  if (id==='rent'){shiftPage=Number(shift.shiftId)>=8?1:0;rentView=campaign?'campaign-status':chosen().economy?'rent':'shifts';}
+  if (id==='ledger'){receiptPage=Math.max(0,shift.records.length-1);ledgerView='accounts';historyIndex=campaign?.history.length||0;archiveIndex=0;}
   const trigger = byId.get(id);
   trigger.setAttribute('aria-expanded','true');
   trigger.dataset.active = 'true';
@@ -187,18 +263,90 @@ for (const trigger of triggers) {
   trigger.addEventListener('click', () => openObject(trigger.dataset.preview));
 }
 closeKey.addEventListener('click', () => closeObject());
-pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
+pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':campaign&&ledgerView==='receipts'?'history':campaign&&ledgerView==='history'?'archive':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
 function setDayError(message=''){
   const status=title.querySelector('[data-day-error]'),normal=title.querySelector('[data-day-title]');
   if(!status||!normal)return;
   status.textContent=message;status.hidden=!message;normal.hidden=!!message;
 }
 body.addEventListener('input',event=>{
-  if(active==='rent'&&rentView==='generated'&&event.target.matches('[data-day-seed]')){
+  if(active==='rent'&&['generated','campaign-settings'].includes(rentView)&&event.target.matches('[data-day-seed]')){
     event.target.removeAttribute('aria-invalid');setDayError();
   }
 });
+async function enterCampaign(c,{start=false}={}){
+  if(!customerController?.canSwitch()||leasePending)return;
+  const view=rentView;
+  const locked=await acquireCampaignLease();
+  if(active!=='rent'||rentView!==view||!customerController.canSwitch()){if(!campaign)releaseCampaignLease();return;}
+  campaign=c;parked=c;campaignMessage='';
+  if(!locked)saveStatus=leaseUnavailable?'unavailable':'conflict';
+  if(start)saveCampaign({reset:true});
+  else if(locked&&slot.token!==undefined){
+    // Reloading into the scene does not create a revision.
+    try{if(window.localStorage.getItem(SAVE_KEY)!==slot.token)saveStatus='conflict';}catch{saveStatus='unavailable';}
+  }
+  shift=c.shift;tutorial=createTutorial();working=null;receiptPage=Math.max(0,shift.records.length-1);ready=false;
+  closeObject({restore:false});sync();
+  const v=chosen().visits[shift.index], settled=shift.phase==='settled', failed=shift.phase==='failed', trustFailed=failed&&shift.failureReason==='trust';
+  const incorrect=shift.currentMistakes>0&&!settled&&(shift.phase==='trading'||trustFailed);
+  const direction=incorrect&&shift.lastWrongCents<solveProblem(problemForVisit(v)).answerCents?'too-low':'too-high';
+  const reaction=settled?{kind:'correct',face:v.customer.id,line:customerReaction(v.customer.id,v.item.direction,'correct',{corrected:shift.currentMistakes>0})}:incorrect?{kind:trustFailed?'failed':'incorrect',face:v.customer.id+'-concerned',line:customerReaction(v.customer.id,v.item.direction,'incorrect',{errorDirection:direction,failed:trustFailed})}:null;
+  customerController.switchVisits(chosen().visits,{index:shift.index,phase:shift.phase,reaction,trustFailed});
+  if(settled){price.value=dollars(shift.records.at(-1).amountCents).slice(1);setReceipt('paid',v.item.direction==='record'?'RECORDED':v.item.direction==='buy'?'PAID':v.item.direction==='return'?'REFUNDED':'RECEIVED');}
+  else if(incorrect){working=solveProblem(problemForVisit(v));price.value=dollars(shift.lastWrongCents).slice(1);price.setAttribute('aria-invalid','true');setReceipt('wrong',trustFailed?'Campaign ended.':'Check the price.');}
+  else if(isClosed())setReceipt(failed?'wrong':'paid',failed?'RENT UNPAID':'RENT PAID');
+  sync();byId.get('rent').focus({preventScroll:true});
+}
+function showCampaignStatus(){
+  if(active!=='rent')openObject('rent',{focus:false,toggle:false});
+  rentView='campaign-status';render();title.focus({preventScroll:true});
+}
 body.addEventListener('click', event => {
+  if(active==='rent'){
+    const action=event.target.closest('button');
+    if(action?.hasAttribute('data-campaign-menu')){rentView='campaign-menu';render();title.focus({preventScroll:true});return;}
+    if(action?.hasAttribute('data-campaign-status')){showCampaignStatus();return;}
+    if(action?.hasAttribute('data-campaign-back')){rentView=campaign?'campaign-status':'economy';render();title.focus({preventScroll:true});return;}
+    if(action?.hasAttribute('data-campaign-new')){
+      daySettings={seed:freshSeed(),maths:parked?.settings.maths||'mixed',cashLevel:parked?.settings.cashLevel||'standard'};
+      rentView='campaign-settings';render();title.focus({preventScroll:true});return;
+    }
+    if(action?.hasAttribute('data-campaign-cancel')){rentView='campaign-menu';render();title.focus({preventScroll:true});return;}
+    if(action?.hasAttribute('data-campaign-confirm')){
+      const result=createCampaign(daySettings);
+      if(result.status==='ok')void enterCampaign(result.campaign,{start:true});
+      else {rentView='campaign-settings';render();setDayError('No viable opening. Try a new seed.');}
+      return;
+    }
+    if(action?.hasAttribute('data-campaign-reload')){
+      // Explicit recovery abandons an unsaved copy, never silently replaces it.
+      if((campaign||parked)&&!window.confirm('Load saved slot? Unsaved campaign changes will be discarded.'))return;
+      if(campaign){chooseShift('practice');openObject('rent',{focus:false,toggle:false});}
+      slot=store.read();parked=slot.campaign||null;saveStatus=slot.status;
+      rentView='campaign-menu';render();title.focus({preventScroll:true});return;
+    }
+    if(action?.hasAttribute('data-campaign-resume')){if(campaign)showCampaignStatus();else if(parked)void enterCampaign(parked);return;}
+    if(action?.hasAttribute('data-campaign-rent')){rentView='rent';render();title.focus({preventScroll:true});return;}
+    if(action?.hasAttribute('data-campaign-leave')){chooseShift('practice');return;}
+    if(action?.hasAttribute('data-campaign-next')&&campaign&&customerController.canSwitch()){
+      const result=campaignRollover(campaign);
+      if(result.status!=='ok'){campaignMessage=result.reason==='save-limit'?'Campaign limit reached. Leave or start new.':'No viable next day. Closed day kept.';render();title.focus({preventScroll:true});return;}
+      campaign=result.campaign;shift=campaign.shift;saveCampaign();campaignMessage='';
+      tutorial=createTutorial();working=null;receiptPage=0;ready=false;
+      closeObject({restore:false});sync();customerController.switchVisits(chosen().visits);byId.get('rent').focus({preventScroll:true});return;
+    }
+  }
+  if(active==='ledger'&&campaign){
+    const step=event.target.closest('[data-history-step],[data-archive-step]');
+    if(step&&!step.disabled){
+      const key=step.hasAttribute('data-history-step')?'history':'archive';
+      if(key==='history'){historyIndex+=Number(step.dataset.historyStep);archiveIndex=0;}
+      else archiveIndex+=Number(step.dataset.archiveStep);
+      const attr='data-'+key+'-step',dir=step.getAttribute(attr);render();
+      (body.querySelector('['+attr+'="'+dir+'"]:not(:disabled)')||body.querySelector('['+attr+']:not(:disabled)')||title).focus({preventScroll:true});return;
+    }
+  }
   if(event.target.closest('[data-lot-step]')&&active?.startsWith('stock-')){
     const key=active.slice(6), lots=key==='compost-only'?compostLots(shift.lots):lotsForShelf(shift.lots,key);
     if(lots.length>1){lotPage=(lotPage+1)%lots.length;render();body.querySelector('[data-lot-step]').focus({preventScroll:true});}return;
@@ -209,17 +357,18 @@ body.addEventListener('click', event => {
     if(chosen().generated)daySettings={seed:chosen().seed,maths:chosen().maths,cashLevel:chosen().cashLevel};
     rentView='generated';render();title.focus({preventScroll:true});return;
   }
-  if(active==='rent'&&event.target.closest('[data-generated-back]')){rentView='economy';render();title.focus({preventScroll:true});return;}
-  if(active==='rent'&&rentView==='generated'&&event.target.closest('[data-new-seed]')){
+  if(active==='rent'&&event.target.closest('[data-generated-back]')){rentView=rentView==='campaign-settings'?'campaign-menu':'economy';render();title.focus({preventScroll:true});return;}
+  if(active==='rent'&&['generated','campaign-settings'].includes(rentView)&&event.target.closest('[data-new-seed]')){
     let next=freshSeed();if(next===validSeed(body.querySelector('[data-day-seed]').value))next=(next+1)>>>0;
     body.querySelector('[data-day-seed]').value=String(next);body.querySelector('[data-day-seed]').removeAttribute('aria-invalid');setDayError();
     body.querySelector('[data-day-seed]').focus({preventScroll:true});return;
   }
-  if(active==='rent'&&rentView==='generated'&&event.target.closest('[data-start-generated]')){
+  if(active==='rent'&&['generated','campaign-settings'].includes(rentView)&&event.target.closest('[data-start-generated]')){
     const input=body.querySelector('[data-day-seed]'),seed=validSeed(input.value);
     if(seed===null){setDayError('Seed: 0–4294967295');input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
     input.removeAttribute('aria-invalid');
     daySettings={seed,maths:body.querySelector('[data-maths-level]').value,cashLevel:body.querySelector('[data-cash-level]').value};
+    if(rentView==='campaign-settings'){rentView='campaign-confirm';render();title.focus({preventScroll:true});return;}
     const result=generateDay(daySettings);
     if(result.status!=='ok'){setDayError('Try a new seed');return;}
     chooseShift('generated',{definition:result.shift});return;
@@ -291,6 +440,7 @@ function coachAction(action){
 }
 function chooseShift(id,options={}){
   if(!customerController?.canSwitch())return;
+  if(campaign){parked=campaign;campaign=null;releaseCampaignLease();}
   shift=createShift(id,options);const next=activeShift(shift);
   tutorial=createTutorial();working=null;receiptPage=0;ready=false;
   closeObject({restore:false});
@@ -302,6 +452,10 @@ function trustLabel(){const band=trustBand(shift.trust);return band[0].toUpperCa
 function plantArt(){const band=trustBand(shift.trust);return band==='healthy'?'potplant':'potplant-'+band;}
 function sync(){
   shop.dataset.shift=shift.phase;
+  if(campaign){shop.dataset.campaignDay=String(campaign.day);shop.dataset.campaignSave=saveStatus;}
+  else{delete shop.dataset.campaignDay;delete shop.dataset.campaignSave;}
+  const clock=byId.get('clock');clock.querySelector('.day-tag').textContent='Day '+(campaign?.day||1);clock.setAttribute('aria-label','Wall clock, day '+(campaign?.day||1));
+  const campaignLive=shop.querySelector('#campaign-live');const msg=campaign?'Campaign day '+campaign.day+'. '+saveLabel()+'.':'';if(campaignLive.textContent!==msg)campaignLive.textContent=msg;
   if(shift.failureReason)shop.dataset.failure=shift.failureReason;else delete shop.dataset.failure;
   shop.dataset.trainingShift=shift.shiftId;
   if(chosen().generated){shop.dataset.daySeed=String(chosen().seed);shop.dataset.dayMaths=chosen().maths;shop.dataset.dayCash=chosen().cashLevel;}
@@ -310,10 +464,10 @@ function sync(){
   shop.querySelector('.drawer strong').textContent=training?shift.records.length+'/'+selected.visits.length:dollars(economy?economySummary(shift).availableCents:shift.cashCents);
   shop.querySelector('.drawer > span').textContent=training?'Served':economy?'Available':'Cash';
   const notice=byId.get('rent');
-  notice.querySelector('.rent-paper > span').textContent=training?'Shift '+selected.id:economy?'Rent':'Practice';
+  notice.querySelector('.rent-paper > span').textContent=campaign?'Day '+campaign.day:training?'Shift '+selected.id:economy?'Rent':'Practice';
   notice.querySelector('.rent-paper strong').textContent=economy?'$25':'No rent';
-  notice.querySelector('.rent-paper small').textContent=economy?(shift.failureReason==='trust'?'Not settled':{open:'Due at close',closed:'Paid',failed:'Unpaid'}[shift.economyStatus]):training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
-  notice.setAttribute('aria-label',economy?'Rent notice, '+dollars(shift.rentCents)+', '+shift.economyStatus:'Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
+  notice.querySelector('.rent-paper small').textContent=campaign&&saveStatus!=='ok'?'Not saved':economy?(shift.failureReason==='trust'?'Not settled':{open:'Due at close',closed:'Paid',failed:'Unpaid'}[shift.economyStatus]):training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
+  notice.setAttribute('aria-label',campaign?'Campaign day '+campaign.day+', '+saveLabel()+', rent '+shift.economyStatus:economy?'Rent notice, '+dollars(shift.rentCents)+', '+shift.economyStatus:'Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
   notice.querySelector('.prop-tip').textContent=economy?'Rent and shift choices':'Choose a training shift';
   const plant=shop.querySelector('[data-preview=trust]');
   plant.setAttribute('aria-label','Community plant, trust '+shift.trust+' percent');
@@ -346,7 +500,9 @@ function setReceipt(kind,text){
 }
 function submit(){
   if(!ready||shift.phase!=='trading')return;
-  const result=submitPrice(shift,currentVisit.id,price.value);
+  const previous=campaign;
+  const result=campaign?campaignSubmit(campaign,currentVisit.id,price.value):submitPrice(shift,currentVisit.id,price.value);
+  if(campaign&&result.campaign!==previous){campaign=result.campaign;saveCampaign();}
   shift=result.state;
   sync();
   if(result.status==='invalid'){
@@ -361,7 +517,7 @@ function submit(){
     working=result.solution;
     const failed=shift.phase==='failed';
     guideEvent({type:failed?'failed':'mistake'});
-    setReceipt('wrong',failed?'Trust lost. Replay.':'Check the price.');
+    setReceipt('wrong',failed?(campaign?'Campaign ended.':'Trust lost. Replay.'):'Check the price.');
     const line=customerReaction(currentVisit.customer.id,currentVisit.item.direction,'incorrect',{errorDirection:result.direction,failed});
     customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line});
     openObject('sprig',{focus:false,toggle:false});
@@ -397,7 +553,8 @@ price.addEventListener('input',()=>{
 customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig'||active==='policy'||active?.startsWith('stock-'))render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
+  onNext(visit){if(campaign){const next=campaignAdvance(campaign,visit.id);if(next!==campaign){campaign=next;saveCampaign();}shift=campaign.shift;}else shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(campaign&&isClosed()){showCampaignStatus();}else if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(!campaign&&shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
+  onClosed(){if(campaign){showCampaignStatus();return true;}return false;},
   onReplay(){shift=createShift(shift.shiftId,{definition:shift.generatedDay});working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
 sync();

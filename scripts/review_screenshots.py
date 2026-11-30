@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-")) else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -60,3 +60,8 @@ emit("generated-seeds",["generated-long-seed","generated-invalid-seed"],thumbw=6
 # PR13: actual community captures, no synthetic rendering.
 emit("community-plant",["community-"+n for n in ("healthy","reassured","closing-plant","thriving","struggling","critical")],thumbw=610)
 emit("community-journeys",["community-"+n for n in ("correction","closing-ledger","trust-failed","rent-not-settled","replay")],thumbw=610)
+
+# PR14 captures from the actual five-shard browser campaign journeys.
+emit("campaign-entry",["campaign-"+n for n in ("entry","confirm","opening","mistake-reload","settled-reload")],thumbw=610)
+emit("campaign-progression",["campaign-"+n for n in ("close","close-reload","next-opening","history","archive")],thumbw=610)
+emit("campaign-recovery",["campaign-"+n for n in ("failure","corrupt","unsaved")],thumbw=610)
