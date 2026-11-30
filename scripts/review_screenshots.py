@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-","rewards-")) else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-","rewards-","polish-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -72,3 +72,7 @@ emit("storefront-entry",["storefront-"+n for n in ("setup","confirmation","repla
 emit("rewards-earn",["rewards-"+n for n in ("ledger-two-stars","unlock","storefront-new","handbook-stars","campaign-unlock")],thumbw=610)
 emit("rewards-album",["rewards-"+n for n in ("album-campaign","album-stars","album-keepsakes","album-equipped","album-set-a","album-set-b","album-invalid","album-clear-confirm","album-unavailable")],thumbw=610)
 emit("rewards-cosmetics",["rewards-"+n for n in ("storefront-sage","storefront-set-a","storefront-set-b","guide-set-a","shop-set-a","shop-set-b","sprig-set-a","sprig-set-b")],thumbw=610)
+emit("polish-sound-ticks",["polish-"+n for n in ("radio-on","storefront-radio","handbook-ticks","resume-no-hint","keyboard-correction","album-captions")],thumbw=610)
+emit("polish-slips",["polish-slip-"+n for n in ("status-open","menu","plan","confirm","status-closed")],thumbw=610)
+if size=="1366x768":
+    emit("polish-a11y",["polish-"+n for n in ("text-spacing","text-spacing-guide","forced-colors","forced-colors-storefront")],thumbw=610)

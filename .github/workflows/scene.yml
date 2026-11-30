@@ -43,6 +43,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
       - run: python scripts/build.py
       - run: python -m pip install playwright==1.51.0 pillow
       - run: python -m playwright install --with-deps chromium
@@ -57,10 +61,41 @@ jobs:
         if: always()
         run: python scripts/review_screenshots.py
 
+  browser-sound:
+    # PR17: every inherited and new journey again with sound switched on.
+    name: browser sound-on (${{ matrix.viewport }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        viewport: [1920x1080, 1366x768, 1280x720, 1024x768, 844x390]
+    env:
+      SCENE_VIEWPORT: ${{ matrix.viewport }}
+      SCENE_SOUND: 'on'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: python scripts/build.py
+      - run: python -m pip install playwright==1.51.0 pillow
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/scene_check.py
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: sunpatch-sound-on-failure-${{ matrix.viewport }}
+          path: artifacts/scene/
+          if-no-files-found: ignore
+
   deploy:
     name: Deploy GitHub Pages
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [mathematics, build, browser]
+    needs: [mathematics, build, browser, browser-sound]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

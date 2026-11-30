@@ -23,6 +23,18 @@ try:
         if os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE"):
             options["executable_path"] = os.environ["PLAYWRIGHT_CHROMIUM_EXECUTABLE"]
         browser = p.chromium.launch(**options)
+        if os.getenv("SCENE_SOUND")=="on":
+            # PR17: rerun every inherited journey with sound switched on, unless a
+            # test sets the sound key itself. Assertions are unchanged.
+            SOUND_ON="try{if(localStorage.getItem('sunpatch.sound.v1')===null)localStorage.setItem('sunpatch.sound.v1','on:quiet')}catch(e){}"
+            _new_context=browser.new_context
+            def _sound_context(*args,**kwargs):
+                context=_new_context(*args,**kwargs);context.add_init_script(SOUND_ON);return context
+            def _sound_page(*args,**kwargs):
+                return _sound_context(*args,**kwargs).new_page()
+            browser.new_context=_sound_context
+            browser.new_page=_sound_page
+            print("SOUND ON for inherited journeys", flush=True)
         page = browser.new_page(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -1089,6 +1101,10 @@ try:
         run_campaign(browser,f"http://127.0.0.1:{server.server_port}/shop.html",SIZES,OUT,generated_answer,gen_money,assert_expanded_layout)
         from progress_check import run_progress
         run_progress(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money)
+        from polish_check import run_polish,run_audit_sizes
+        run_polish(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money)
+        if (1366,768) in SIZES:
+            run_audit_sizes(browser,f"http://127.0.0.1:{server.server_port}/",OUT)
 
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
