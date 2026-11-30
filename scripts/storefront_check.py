@@ -69,12 +69,13 @@ def run_storefront(browser,url,sizes,out):
         other.goto(home);other.locator('#continue').click()
         other.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='conflict'")
         assert saved()==raw
-        other.locator('[data-preview=sign]').click()
+        # The resumed day has not opened yet, so leave through Sprig's closed-shop exit.
+        other.locator('[data-preview=sprig]').click()
         other.once('dialog',lambda d:d.dismiss())
-        other.locator('[data-storefront]').click()
+        other.locator('.coach-note [data-storefront]').click()
         assert 'shop.html' in other.url and saved()==raw
         other.once('dialog',lambda d:d.accept())
-        other.locator('[data-storefront]').click()
+        other.locator('.coach-note [data-storefront]').click()
         other.locator('#continue').wait_for()
         assert saved()==raw
         other.close()
@@ -135,11 +136,12 @@ def run_storefront(browser,url,sizes,out):
             q.goto(home)
             assert q.locator('#continue').is_disabled()
             assert ('Storage unavailable' if unavailable else 'No saved campaign') in q.locator('#slot-status').inner_text()
-            class_code(q,42);q.locator('#new').click()
+            q.locator('#new').click()  # storage cannot hold a class code here; the seed is random
             q.locator('[data-start-generated]').click();q.locator('[data-campaign-confirm]').click()
             expected='unavailable' if unavailable else 'unsaved'
             q.wait_for_function("(s)=>document.querySelector('.shop')?.dataset.campaignSave===s",arg=expected)
             if not unavailable:assert q.evaluate("localStorage.getItem('sunpatch.campaign.v1')") is None
+            open_day(q)
             q.locator('[data-preview=sign]').click()
             q.screenshot(path=str(out/f'{w}x{h}-storefront-{expected}-sign.png'),animations='disabled')
             q.once('dialog',lambda d:d.dismiss());q.locator('[data-storefront]').click()
