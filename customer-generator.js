@@ -49,6 +49,16 @@ export function validateCandidate(state,candidate){
        new Set(rules.map(r=>r.id)).size!==rules.length||new Set(rules.map(r=>r.page)).size!==1||
        !people.some(p=>p.id===candidate.customer?.id)||!Array.isArray(candidate.beats)||!candidate.beats.length)
       return {status:'blocked',reason:'schema'};
+    if(!item||!Object.hasOwn(STOCK,item.stockKey)||
+       (['buy','sell'].includes(item.direction)&&item.stock?.key!==item.stockKey))
+      return {status:'blocked',reason:'schema'};
+    if(item.direction==='return'){
+      const quote=refundQuote(state,{receiptId:item.receiptId,customerId:candidate.customer.id,quantity:item.returnQuantity});
+      if(!quote||quote.receipt.grossCents!==item.baseCents||
+         item.returnQuantity*2!==quote.receipt.quantity||
+         quote.movements.some(m=>state.lots.find(l=>l.id===m.lotId)?.key!==item.stockKey))
+        return {status:'blocked',reason:'receipt'};
+    }
     const solution=solveProblem(problemForVisit(candidate));
     if(solution.answerCents<=0)return {status:'blocked',reason:'zero'};
     const result=applyEconomy(state,economyTransactionForVisit(candidate,solution.answerCents));
