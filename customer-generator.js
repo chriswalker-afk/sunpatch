@@ -184,3 +184,91 @@ export function generateDay({seed,maths='mixed',cashLevel='standard',opening,max
   }
   return {status:'unavailable',reason:'exhausted',attempts:maxAttempts};
 }
+
+
+// Campaign planning is deliberately separate: standalone seed/version fixtures
+// must remain byte-for-byte reproducible. Every prefix uses the same service.
+export const CAMPAIGN_GENERATOR_VERSION=1;
+function replenishment(id,rng,maths){
+  const templates=[
+    {key:'spade',art:'repaired-spade',condition:'Refurbished equipment',short:'repaired',base:2000,dir:'decrease',simple:20,mixed:12.5,customer:people[2]},
+    {key:'can',art:'can',condition:'New equipment',short:'new',base:1000,dir:'increase',simple:20,mixed:12.5,customer:people[1]},
+    {key:'gloves',art:'gloves',condition:'New gloves',short:'new',base:600,dir:'increase',simple:25,mixed:12.5,customer:people[3]}
+  ];
+  const out=[];
+  for(const q of [4,3,2])for(const t of shuffled(templates,rng)){
+    const rate=maths==='simple'?t.simple:t.mixed,inc=t.dir==='increase';
+    const baseCents=t.base*q, page=pricePage(t.key);
+    const p=rule('campaign-'+t.key,t.condition,page,t.dir,rate);
+    const item={name:name(t.key,q),stockKey:t.key,art:t.art,direction:'buy',baseCents,
+      stock:{key:t.key,quantity:q,condition:t.condition,short:t.short,available:true,art:t.art},
+      detail:q+' · '+t.condition+'.'};
+    let skill=inc?(maths==='simple'?1:3):(maths==='simple'?2:4);
+    let rules=[p],lines=['A delivery for the shop.',item.name+' · '+t.condition+'.','Could you work out the payment?'];
+    if(maths==='mixed'&&rng()<.35){
+      const change=baseCents*percentBps(rate)/10000;
+      if(Number.isSafeInteger(change)&&change>0){
+        skill=inc?8:9;delete item.baseCents;item.document={changeCents:change};item.art='training-invoice';
+        lines=['A supplier invoice today.','The change and rate are on it.','Could you settle the total due?'];
+      }
+    }else if(maths==='mixed'&&rng()<.45){
+      rules=[p,rule('campaign-crate-'+page,'Bulk allowance',page,'decrease',10)];
+      skill=inc?7:6;item.detail='Supplier order. Apply rules in order.';
+    }
+    out.push(visit(id,t.customer,skill,item,rules,lines,maths));
+  }
+  return out;
+}
+export function generateCampaignDay({seed,day,maths='mixed',cashLevel='standard',opening}={}){
+  seed=validSeed(seed);
+  if(seed===null||!Number.isInteger(day)||day<1||day>100||!MATHS_LEVELS.includes(maths)||!CASH_LEVELS.includes(cashLevel))
+    return {status:'unavailable',reason:'settings'};
+  let start;
+  try{start=createEconomy(opening===undefined?{cashCents:cashLevel==='lean'?4000:10000}:structuredClone(opening));}
+  catch{return {status:'unavailable',reason:'opening'};}
+  if(economySummary(start).availableCents<start.rentCents)return {status:'unavailable',reason:'rent-reserve'};
+  const rng=seededRandom(seed);
+  // Stock-neutral replenishment cycles, or bootstrap using a genuine opening sale.
+  // Try alternate suppliers/lots and rates in bounded deterministic order.
+  for(let attempt=1;attempt<=MAX_DAY_ATTEMPTS;attempt++){
+    const bootstrap=attempt%2===0;
+    const slots=bootstrap?['returnable','return','buy','sale','buy','sale','buy','sale']:
+      ['buy','returnable','return',maths==='mixed'&&attempt%3===1?'record':'sale','buy','sale','buy','sale'];
+    const tax=maths==='simple'?pick([5,10,20],rng):pick([5,10,12.5,15,20],rng);
+    let shadow=start,reference=null,preferred=null;
+    const visits=[];
+    for(const slot of slots){
+      const id='d'+day+'-v'+(visits.length+1);
+      let candidates;
+      if(slot==='buy') candidates=replenishment(id,rng,maths);
+      else if(slot==='return') candidates=[returnCandidate(shadow,id,reference,maths)].filter(Boolean);
+      else if(slot==='record') candidates=recordCandidates(id,rng,maths);
+      else{
+        candidates=saleCandidates(shadow,id,rng,maths,tax,slot==='returnable');
+        // Prefer selling newly purchased lots, then alternate eligible lots.
+        // Full-lot orders first, so repeated days do not drain all initial stock.
+        const rank=v=>{const l=shadow.lots.find(x=>x.id===v.item.stock.lotId);
+          return (l.id===preferred?1000000:0)+(l.quantity===v.item.stock.quantity?10000:0)+v.item.baseCents-Math.floor(l.costCents*v.item.stock.quantity/l.quantity);};
+        candidates.sort((a,b)=>rank(b)-rank(a));
+      }
+      let accepted=null;
+      for(const candidate of candidates){
+        const check=validateCandidate(shadow,candidate);
+        if(check.status==='ok'){accepted={candidate,state:check.state};break;}
+      }
+      if(!accepted)break;
+      visits.push(accepted.candidate);shadow=accepted.state;
+      if(slot==='buy')preferred='acquired-'+id;
+      if(slot==='returnable'){reference=accepted.candidate;preferred=reference.item.stock.lotId;}
+    }
+    if(visits.length!==DAY_LENGTH)continue;
+    const closed=settleRent(shadow), summary=economySummary(closed);
+    // Positive net cash after rent as well as accounting profit, not merely
+    // a viable queue which systematically consumes the working capital.
+    if(closed.economyStatus!=='closed'||summary.profitCents<=0||summary.availableCents<start.cashCents)continue;
+    return {status:'ok',attempts:attempt,shift:deepFreeze({id:'generated',title:'Campaign day '+day,short:'Campaign',economy:true,training:false,generated:true,
+      version:CAMPAIGN_GENERATOR_VERSION,campaignDay:day,seed,maths,cashLevel,
+      opening:{cashCents:start.cashCents,rentCents:start.rentCents,lots:structuredClone(start.lots)},visits})};
+  }
+  return {status:'unavailable',reason:'exhausted',attempts:MAX_DAY_ATTEMPTS};
+}
