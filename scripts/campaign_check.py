@@ -84,7 +84,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             assert p.locator('[data-campaign-resume]').is_disabled()
             settings();shot('confirm');p.locator('[data-campaign-cancel]').click()
             assert saved() is None
-            settings();p.locator('[data-campaign-confirm]').click();ready()
+            settings();p.locator('[data-campaign-confirm]').click();p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')");ready()
             p.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='ok'")
             assert replay()['day']==1;shot('opening')
             c=replay();opening=c['shift']['cashCents'];n=current_answer()
@@ -148,6 +148,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
                 other.locator('[data-campaign-menu]').click()
                 other.locator('[data-campaign-resume]').click()
                 other.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='conflict'")
+                open_day(other)
                 other.locator('#price').fill(money(current_answer()+1));other.locator('.confirm').click()
                 assert saved()==unchanged
             finally:other.close()
@@ -166,7 +167,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             assert 'unreadable' in p.locator('[data-save-status]').inner_text();shot('corrupt')
             settings();p.locator('[data-campaign-cancel]').click()
             assert saved()=='broken save'
-            settings();p.locator('[data-campaign-confirm]').click();ready()
+            settings();p.locator('[data-campaign-confirm]').click();p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')");ready()
             p.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='ok'")
             assert replay()['day']==1
             print(f"PASS campaign progression, direct and resume-route reload boundaries, tax, history, isolation, conflict, trust failure, recovery {width}x{height}")
@@ -175,8 +176,9 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
         # Quota failure: the player can play, but the UI must never claim saved.
         p=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
         try:
+            skip_tour(p)
             p.add_init_script("Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}")
-            p.goto(url);ready();menu();settings();p.locator('[data-campaign-confirm]').click();ready()
+            p.goto(url);ready();menu();settings();p.locator('[data-campaign-confirm]').click();p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')");ready()
             p.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='unsaved'")
             assert saved() is None
             p.locator('[data-preview=rent]').click();assert 'Not saved' in p.locator('[data-save-status]').inner_text();shot('unsaved')

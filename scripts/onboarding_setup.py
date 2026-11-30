@@ -9,7 +9,8 @@ TOUR_DONE = "try{localStorage.setItem('sunpatch.tutorial.v1','campaign-tour:done
 
 
 def class_code(page, code):
-    page.evaluate("(c)=>localStorage.setItem('sunpatch.classcode.v1',String(c))", code)
+    # Storage that refuses writes (quota/unavailable journeys) simply keeps a random seed.
+    page.evaluate("(c)=>{try{localStorage.setItem('sunpatch.classcode.v1',String(c))}catch(e){}}", code)
 
 
 def skip_tour(context_or_page):
@@ -20,5 +21,8 @@ def open_day(page, tap=False):
     """Flip the sign if this campaign day has not opened yet; then wait for the customer."""
     if page.evaluate("document.querySelector('.shop')?.dataset.shopClosed==='true'"):
         sign = page.locator('[data-preview=sign]')
-        sign.tap() if tap else sign.click()
+        if tap and page.evaluate("navigator.maxTouchPoints>0"):
+            sign.tap()
+        else:
+            sign.click()
         page.wait_for_function("!document.querySelector('.shop').dataset.shopClosed")
