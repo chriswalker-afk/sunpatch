@@ -96,7 +96,6 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist/
-          include-hidden-files: true
       - name: Deploy to GitHub Pages
         if: steps.revision.outputs.current == 'true'
         id: deployment
