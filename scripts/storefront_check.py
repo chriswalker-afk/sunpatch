@@ -44,7 +44,7 @@ def run_storefront(browser,url,sizes,out):
         click('#new');p.locator('[data-start-generated]').wait_for();shot('setup')
         click('[data-start-generated]');p.locator('[data-campaign-confirm]').wait_for();shot('confirmation')
         click('[data-campaign-cancel]');assert saved() is None
-        back();click('#new');class_code(p,41);click('[data-start-generated]');click('[data-campaign-confirm]')
+        back();class_code(p,41);click('#new');click('[data-start-generated]');click('[data-campaign-confirm]')
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         raw=saved();assert raw
         assert p.evaluate("JSON.parse(localStorage.getItem('sunpatch.campaign.v1')).settings.seed")==41
@@ -53,6 +53,11 @@ def run_storefront(browser,url,sizes,out):
         click('#progress');shot('album');p.keyboard.press('Escape')
         click('#continue');p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         assert saved()==raw;shot('resumed')
+        # PR18A: a closed day leaves via Sprig; the open shop's sign keeps its exit.
+        click('[data-preview=sprig]');p.locator('.coach-note [data-storefront]').wait_for()
+        click('.coach-note [data-storefront]');p.locator('#continue').wait_for();assert saved()==raw
+        click('#continue');p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
+        open_day(p,tap=w==844);assert saved()==raw
         click('[data-preview=sign]');p.locator('[data-storefront]').wait_for();shot('return-sign')
         click('[data-storefront]');p.locator('#continue').wait_for();assert saved()==raw;shot('returned')
         p.go_back();p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'");assert saved()==raw
@@ -75,7 +80,7 @@ def run_storefront(browser,url,sizes,out):
         other.close()
         back()
         # Explicit replacement with a different deterministic seed.
-        click('#new');class_code(p,42);click('[data-start-generated]')
+        class_code(p,42);click('#new');click('[data-start-generated]')
         assert saved()==raw
         assert 'replaces' in p.locator('.campaign-slip').inner_text()
         shot('replacement-confirmation')
@@ -130,7 +135,7 @@ def run_storefront(browser,url,sizes,out):
             q.goto(home)
             assert q.locator('#continue').is_disabled()
             assert ('Storage unavailable' if unavailable else 'No saved campaign') in q.locator('#slot-status').inner_text()
-            q.locator('#new').click();class_code(q,42)
+            class_code(q,42);q.locator('#new').click()
             q.locator('[data-start-generated]').click();q.locator('[data-campaign-confirm]').click()
             expected='unavailable' if unavailable else 'unsaved'
             q.wait_for_function("(s)=>document.querySelector('.shop')?.dataset.campaignSave===s",arg=expected)

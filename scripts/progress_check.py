@@ -158,7 +158,7 @@ def run_progress(browser,url,sizes,out,answer,money):
         p.evaluate("async()=>{const m=await import('/progress.js');let r=m.emptyProgress();for(const id of ['1','2'])r=m.awardShift(r,{shiftId:id,phase:'complete',completed:6,visits:6,firstAttemptCorrect:6}).record;r=m.equip(r,'sign','sage-enamel');localStorage.setItem('sunpatch.progress.v1',m.encodeProgress(r));}")
         p.reload();p.locator('#continue').wait_for()
         kept=stored()
-        click('#new');class_code(p,42)
+        class_code(p,42);click('#new')
         p.locator('[data-maths-level]').select_option('mixed');p.locator('[data-cash-level]').select_option('lean')
         click('[data-start-generated]');click('[data-campaign-confirm]')
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
