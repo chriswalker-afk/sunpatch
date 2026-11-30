@@ -190,6 +190,11 @@ export function getShift(id='practice'){
   return shift;
 }
 export function getVisitPolicies(visit){
+  if(visit.generated&&visit.economy){
+    const rules=visit.economyPolicies,skill=effectiveSkill(visit);
+    if(!Array.isArray(rules)||rules.length!==(skill>=5&&skill<=7?2:1)||new Set(rules.map(r=>r.id)).size!==rules.length||new Set(rules.map(r=>r.page)).size!==1||rules.some(r=>!['produce','supplies'].includes(r.page)||typeof r.label!=='string'||!r.label))throw new RangeError('Invalid generated pricing policies');
+    return rules;
+  }
   if(visit.economy&&visit.economyPolicy)return [visit.economyPolicy];
   if(!visit.shiftId)return [getPolicy(visit.item.policy)];
   const shift=getShift(visit.shiftId);
@@ -205,7 +210,11 @@ export function getVisitPolicies(visit){
 }
 // Compatibility for the single-condition practice/tutorial callers.
 export function getVisitPolicy(visit){return getVisitPolicies(visit)[0];}
-export function rulesForShift(id){
+export function rulesForShift(id,visit){
+  if(id==='generated'){
+    const rules=getVisitPolicies(visit);
+    return Object.fromEntries(['produce','supplies'].map(page=>[page,rules.filter(p=>p.page===page).map(p=>[p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down'])]));
+  }
   const shift=getShift(id);
   if(shift.economy){const rules={produce:guideRules().produce.filter(x=>x[0]==='Insect damage'),supplies:guideRules().supplies.filter(x=>x[0]==='Refurbished equipment')};for(const p of ECONOMY_RULES)rules[p.page].push([p.label,(p.direction==='increase'?'+':'−')+p.percent+'%',p.direction==='increase'?'up':'down']);return rules;}
   if(!shift.training)return guideRules();
