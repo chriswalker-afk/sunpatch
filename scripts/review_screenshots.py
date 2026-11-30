@@ -67,5 +67,5 @@ emit("campaign-progression",["campaign-"+n for n in ("close","close-reload","nex
 emit("campaign-recovery",["campaign-"+n for n in ("failure","corrupt","unsaved")],thumbw=610)
 
 emit("storefront-home",["storefront-"+n for n in ("empty","saved","corrupt","returned","return-sign")],thumbw=610)
-emit("storefront-objects",["storefront-"+n for n in ("training","handbook-second","handbook-extra","progress","album","settings","guide")],thumbw=610)
-emit("storefront-entry",["storefront-"+n for n in ("setup","confirmation","resumed")],thumbw=610)
+emit("storefront-objects",["storefront-"+n for n in ("training","handbook-second","handbook-extra","progress","album","settings","motion-on","guide")],thumbw=610)
+emit("storefront-entry",["storefront-"+n for n in ("setup","confirmation","replacement-confirmation","resumed","unsaved-sign","unavailable-sign")],thumbw=610)

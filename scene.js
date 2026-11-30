@@ -103,7 +103,8 @@ function campaignPanel(){
   const actions=(...items)=>'<div class="campaign-actions">'+items.join('')+'</div>';
   const slip=(title,html)=>({kind:'campaign-menu',title,html:'<div class="campaign-slip">'+html+'</div>'});
   if(rentView==='campaign-confirm'){
-    return slip('New campaign?', '<p>Start a new shop? This replaces the saved campaign.</p>'+actions(campaignButton('data-campaign-cancel','Cancel'),campaignButton('data-campaign-confirm','Start new')));
+    const message=slot.status==='empty'?'Open a new shop? Begin your campaign.':slot.status==='unavailable'?'Storage unavailable. This shop may not save.':slot.status==='invalid'?'Start a new shop? This replaces the unreadable save.':'Start a new shop? This replaces the saved campaign.';
+    return slip('New campaign?', '<p>'+message+'</p>'+actions(campaignButton('data-campaign-cancel','Cancel'),campaignButton('data-campaign-confirm','Start new')));
   }
   if(rentView==='campaign-status'&&campaign){
     const s=campaign.shift,e=economySummary(s),closed=s.phase==='complete',failed=s.phase==='failed';

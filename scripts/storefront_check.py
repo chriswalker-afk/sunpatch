@@ -9,7 +9,11 @@ def run_storefront(browser,url,sizes,out):
         home=urljoin(url,'index.html')
         def shot(name):
             assert p.evaluate('document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight'),name
-            p.screenshot(path=str(out/f'{w}x{h}-storefront-{name}.png'))
+            if p.locator('.storefront').count():
+                assert p.locator('.storefront > button, .shelf button').evaluate_all("""ns=>ns.every(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})"""),(w,h,name,'targets')
+                assert p.locator('dialog[open],dialog[open] #panel-body').evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1)"),(w,h,name,'panel overflow')
+                assert p.locator('dialog[open] button').evaluate_all("(ns)=>ns.every(n=>n.getBoundingClientRect().height>=44)"),(w,h,name,'dialog targets')
+            p.screenshot(path=str(out/f'{w}x{h}-storefront-{name}.png'),animations='disabled')
         def click(sel):
             target=p.locator(sel)
             if w==844: target.tap()
@@ -18,12 +22,17 @@ def run_storefront(browser,url,sizes,out):
         def back():
             p.goto(home)
             p.locator('#continue').wait_for()
-        p.goto(home)
+        p.goto(url)
         assert p.locator('#continue').is_disabled()
         assert saved() is None
         shot('empty')
         for name in ('progress','settings','guide','training'):
             click('#'+name);assert p.locator('dialog').is_visible();shot(name)
+            if name=='settings':
+                toggle=p.locator('button:has-text("Reduce motion")')
+                toggle.press('Enter');assert toggle.get_attribute('aria-pressed')=='true'
+                assert p.evaluate("localStorage.getItem('sunpatch.motion.v1')")=='reduced'
+                shot('motion-on')
             p.keyboard.press('Escape');assert p.locator('#'+name).evaluate('(e)=>e===document.activeElement')
             assert saved() is None
         click('#training')
@@ -33,9 +42,11 @@ def run_storefront(browser,url,sizes,out):
         click('#new');p.locator('[data-start-generated]').wait_for();shot('setup')
         click('[data-start-generated]');p.locator('[data-campaign-confirm]').wait_for();shot('confirmation')
         click('[data-campaign-cancel]');assert saved() is None
-        back();click('#new');click('[data-start-generated]');click('[data-campaign-confirm]')
+        back();click('#new');p.locator('[data-day-seed]').fill('41');click('[data-start-generated]');click('[data-campaign-confirm]')
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         raw=saved();assert raw
+        assert p.evaluate("JSON.parse(localStorage.getItem('sunpatch.campaign.v1')).settings.seed")==41
+        assert p.locator('.shop').get_attribute('data-motion')=='reduced'
         back();assert saved()==raw;shot('saved')
         click('#progress');shot('album');p.keyboard.press('Escape')
         click('#continue');p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
@@ -64,6 +75,8 @@ def run_storefront(browser,url,sizes,out):
         # Explicit replacement with a different deterministic seed.
         click('#new');p.locator('[data-day-seed]').fill('42');click('[data-start-generated]')
         assert saved()==raw
+        assert 'replaces' in p.locator('.campaign-slip').inner_text()
+        shot('replacement-confirmation')
         click('[data-campaign-confirm]')
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         replacement=saved();assert replacement!=raw
@@ -79,9 +92,28 @@ def run_storefront(browser,url,sizes,out):
                 target=p.locator('.choices').first.locator('button').nth(i)
                 if w==844:target.tap()
                 else:target.click()
-                p.wait_for_url('**/shop.html?entry=*')
+                intent=str(page*6+i+1) if page<2 else ('practice','economy','economy-tight','generated')[i]
+                p.wait_for_url('**/shop.html?entry='+intent)
+                if intent=='generated':
+                    p.locator('[data-start-generated]').wait_for()
+                    assert 'Plan a shop day' in p.locator('#object-title').inner_text()
+                    assert p.locator('.shop').get_attribute('data-campaign-day') is None
+                else:
+                    p.wait_for_function("(id)=>document.querySelector('.shop')?.dataset.trainingShift===id&&!document.querySelector('.confirm').disabled",arg=intent)
+                    assert p.locator('.shop').get_attribute('data-campaign-day') is None
                 assert saved()==raw
                 back()
+        for query in ('entry=13','entry=resume&entry=new','entry=new&state=x','entry=%3Cscript%3E'):
+            p.goto(urljoin(url,'shop.html?'+query))
+            p.wait_for_function("document.querySelector('.shop')?.dataset.trainingShift==='practice'&&!document.querySelector('.confirm').disabled")
+            assert p.locator('.shop').get_attribute('data-campaign-day') is None
+            assert saved()==raw
+        back()
+        # An incompatible schema must be treated as unreadable without mutation.
+        incompatible=p.evaluate("raw=>{const x=JSON.parse(raw);x.schema=99;const v=JSON.stringify(x);localStorage.setItem('sunpatch.campaign.v1',v);return v}",raw)
+        p.reload();assert p.locator('#continue').is_disabled()
+        assert 'incompatible' in p.locator('#slot-status').inner_text()
+        assert saved()==incompatible
         p.evaluate("localStorage.setItem('sunpatch.campaign.v1','broken')")
         p.reload();assert p.locator('#continue').is_disabled();shot('corrupt')
         click('#new');click('[data-start-generated]');click('[data-campaign-cancel]')
@@ -97,11 +129,14 @@ def run_storefront(browser,url,sizes,out):
             assert ('Storage unavailable' if unavailable else 'No saved campaign') in q.locator('#slot-status').inner_text()
             q.locator('#new').click();q.locator('[data-day-seed]').fill('42')
             q.locator('[data-start-generated]').click();q.locator('[data-campaign-confirm]').click()
-            q.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave!=='ok' && document.querySelector('.shop')?.hasAttribute('data-campaign-day')")
+            expected='unavailable' if unavailable else 'unsaved'
+            q.wait_for_function("(s)=>document.querySelector('.shop')?.dataset.campaignSave===s",arg=expected)
+            if not unavailable:assert q.evaluate("localStorage.getItem('sunpatch.campaign.v1')") is None
             q.locator('[data-preview=sign]').click()
+            q.screenshot(path=str(out/f'{w}x{h}-storefront-{expected}-sign.png'),animations='disabled')
             q.once('dialog',lambda d:d.dismiss());q.locator('[data-storefront]').click()
             assert 'shop.html' in q.url
             q.once('dialog',lambda d:d.accept());q.locator('[data-storefront]').click()
             q.locator('#continue').wait_for();assert q.locator('#continue').is_disabled()
             isolated.close()
-        print(f'PR15 storefront journeys {w}x{h} passed',flush=True)
+        print(f'PR15 storefront journeys (root, exact destinations, motion, malformed routes, incompatible slot, safety) {w}x{h} passed',flush=True)
