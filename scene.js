@@ -321,8 +321,7 @@ function sync(){
   plant.querySelector('.art use').setAttribute('href','assets/objects.svg#'+plantArt());
   plant.querySelector('.plant-tag').textContent='Trust '+shift.trust+'%';
   const trustLive=shop.querySelector('#trust-live');
-  const latest=shift.communityEvents.at(-1);
-  const announcement='Community trust '+shift.trust+' percent, '+trustLabel()+'.'+(shift.failureReason==='trust'?' Shop closed because trust was lost.':latest&&latest.delta!==0?' '+(latest.delta>0?'Gained ':'Lost ')+Math.abs(latest.delta)+' points.':'');
+  const announcement='Community trust '+shift.trust+' percent, '+trustLabel()+'.'+(shift.failureReason==='trust'?' Shop closed because trust was lost.':'');
   if(trustLive.textContent!==announcement)trustLive.textContent=announcement;
   if(active==='trust')render();
   const sign=shop.querySelector('[data-preview=sign]');

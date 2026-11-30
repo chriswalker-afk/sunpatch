@@ -10,9 +10,10 @@ export function trustBand(trust){
   return trust>=90?'thriving':trust>=60?'healthy':trust>=25?'struggling':'critical';
 }
 export function communityEvent(state,event){
-  if(event.type==='next')return {...state,currentMistakes:0,lastWrongCents:null,currentWrongCents:[],customerMood:'welcome'};
+  if(event.type==='next')return state.phase==='settled'?{...state,currentMistakes:0,lastWrongCents:null,currentWrongCents:[],customerMood:'welcome'}:state;
   if(!['incorrect','settled'].includes(event.type)||state.phase!=='trading'||!event.visitId)return state;
   if(state.communityEvents.some(e=>e.visitId===event.visitId&&e.type==='settled'))return state;
+  if(event.type==='incorrect'&&!['too-low','too-high'].includes(event.direction))return state;
   const wrong=event.type==='incorrect';
   if(wrong&&(!Number.isSafeInteger(event.cents)||event.cents<0||state.currentWrongCents.includes(event.cents)))return state;
   const trust=clamp(state.trust+(wrong?-TRUST_POLICY.penalty:TRUST_POLICY.reward));
