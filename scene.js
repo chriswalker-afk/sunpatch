@@ -1,4 +1,5 @@
 import {economySummary} from './economy.js';
+import {trustBand,communitySummary,customerReaction} from './community.js';
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,activeShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
 import {generateDay,validSeed} from './customer-generator.js';
@@ -60,10 +61,10 @@ function economyLedger(){
     account('Rent paid',e.rentPaidCents,'rent')+account('Profit',e.profitCents,'profit')+'</div></div>'};
 }
 function rentNotice(){
-  const e=economySummary(shift),state=e.status==='closed'?'PAID':e.status==='failed'?'UNPAID':'DUE AT CLOSE';
+  const e=economySummary(shift),state=shift.failureReason==='trust'?'NOT SETTLED':e.status==='closed'?'PAID':e.status==='failed'?'UNPAID':'DUE AT CLOSE';
   return {kind:'rent-bill',title:chosen().generated?'Rent · '+chosen().seed:'Rent notice',html:'<div class="rent-bill document-sheet"><div class="rent-stamp" data-rent-status="'+e.status+'">'+state+'</div>'+
     '<dl class="document-lines"><div><dt>Daily rent</dt><dd>'+dollars(e.rentCents)+'</dd></div><div><dt>Available</dt><dd>'+dollars(e.availableCents)+'</dd></div></dl>'+
-    '<small>'+(e.status==='failed'?'Not enough available cash. Shop closed.':e.status==='closed'?'Settled once. Tax remains reserved.':'Tax is reserved. Ring bell at close.')+'</small>'+
+    '<small>'+(shift.failureReason==='trust'?'Closed for lost trust. Rent was not attempted.':e.status==='failed'?'Not enough available cash. Shop closed.':e.status==='closed'?'Settled once. Tax remains reserved.':'Tax is reserved. Ring bell at close.')+'</small>'+
     '<button type="button" class="economy-paper-key" data-shift-menu>Shift choices</button></div>'};
 }
 function describe(id) {
@@ -113,7 +114,10 @@ function describe(id) {
       const mental=tutorial.step==='calculator'?'<button type="button" class="coach-mental" data-coach-action="mental">I worked it out</button>':'';
       return {kind:'coach',title:'Sprig',html:'<div class="coach-note"><div class="coach-message">'+art('sprig-point-right')+'<div><small>'+v.level+'</small><p>'+v.line+'</p></div></div>'+(v.formula?'<p class="coach-formula">'+v.formula+'</p>':'')+'<div class="coach-actions">'+action+mental+pause+'</div></div>'};
     }
-    case 'trust': return {kind:'trust',title:'Community plant',html:'<div class="plant-detail">'+art('potplant')+'<div class="plant-note">'+fact('Community trust',shift.trust+'%')+'<strong>'+trustLabel()+'</strong><p>A gift from the neighbourhood.</p></div></div>'};
+    case 'trust': {
+      const c=communitySummary(shift);
+      return {kind:'trust',title:'Community plant',html:'<div class="plant-detail" data-health="'+c.band+'">'+art(plantArt())+'<div class="plant-note">'+fact('Community trust',c.trust+'% · '+trustLabel())+'<p data-community="accuracy">First try '+c.firstAttemptCorrect+'/'+c.completed+'</p><p data-community="completion">Served '+c.completed+'/'+chosen().visits.length+'</p><p data-community="satisfaction">Happy '+c.satisfied+' · Reassured '+c.reassured+'</p></div></div>'};
+    }
     case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
     case 'rent': {
       if(rentView==='rent')return rentNotice();
@@ -121,7 +125,7 @@ function describe(id) {
       if(rentView==='generated')return {kind:'generated-menu',title:'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>Open shop</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
       return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
-    case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
+    case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
     case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings"><p>Radio is quiet.</p><button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
     default: throw new Error('Unknown scene object: '+id);
   }
@@ -294,9 +298,11 @@ function chooseShift(id,options={}){
   byId.get('rent').focus({preventScroll:true});
 }
 function isClosed(){return shift.phase==='complete'||shift.phase==='failed';}
-function trustLabel(){return shift.trust>=90?'Thriving':shift.trust>=60?'Healthy':shift.trust>=25?'Struggling':'Critical';}
+function trustLabel(){const band=trustBand(shift.trust);return band[0].toUpperCase()+band.slice(1);}
+function plantArt(){const band=trustBand(shift.trust);return band==='healthy'?'potplant':'potplant-'+band;}
 function sync(){
   shop.dataset.shift=shift.phase;
+  if(shift.failureReason)shop.dataset.failure=shift.failureReason;else delete shop.dataset.failure;
   shop.dataset.trainingShift=shift.shiftId;
   if(chosen().generated){shop.dataset.daySeed=String(chosen().seed);shop.dataset.dayMaths=chosen().maths;shop.dataset.dayCash=chosen().cashLevel;}
   else{delete shop.dataset.daySeed;delete shop.dataset.dayMaths;delete shop.dataset.dayCash;}
@@ -306,12 +312,19 @@ function sync(){
   const notice=byId.get('rent');
   notice.querySelector('.rent-paper > span').textContent=training?'Shift '+selected.id:economy?'Rent':'Practice';
   notice.querySelector('.rent-paper strong').textContent=economy?'$25':'No rent';
-  notice.querySelector('.rent-paper small').textContent=economy?({open:'Due at close',closed:'Paid',failed:'Unpaid'}[shift.economyStatus]):training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
+  notice.querySelector('.rent-paper small').textContent=economy?(shift.failureReason==='trust'?'Not settled':{open:'Due at close',closed:'Paid',failed:'Unpaid'}[shift.economyStatus]):training?shift.records.length+'/'+selected.visits.length+' visitors':'4 visitors';
   notice.setAttribute('aria-label',economy?'Rent notice, '+dollars(shift.rentCents)+', '+shift.economyStatus:'Choose training shift; '+selected.title+', '+shift.records.length+' of '+selected.visits.length+' visitors served; no rent');
   notice.querySelector('.prop-tip').textContent=economy?'Rent and shift choices':'Choose a training shift';
   const plant=shop.querySelector('[data-preview=trust]');
   plant.setAttribute('aria-label','Community plant, trust '+shift.trust+' percent');
-  plant.dataset.health=trustLabel().toLowerCase();
+  plant.dataset.health=trustBand(shift.trust);
+  plant.querySelector('.art use').setAttribute('href','assets/objects.svg#'+plantArt());
+  plant.querySelector('.plant-tag').textContent='Trust '+shift.trust+'%';
+  const trustLive=shop.querySelector('#trust-live');
+  const latest=shift.communityEvents.at(-1);
+  const announcement='Community trust '+shift.trust+' percent, '+trustLabel()+'.'+(shift.failureReason==='trust'?' Shop closed because trust was lost.':latest&&latest.delta!==0?' '+(latest.delta>0?'Gained ':'Lost ')+Math.abs(latest.delta)+' points.':'');
+  if(trustLive.textContent!==announcement)trustLive.textContent=announcement;
+  if(active==='trust')render();
   const sign=shop.querySelector('[data-preview=sign]');
   sign.querySelector('.open-sign').textContent=isClosed()?'CLOSED':'OPEN';
   sign.setAttribute('aria-label',isClosed()?'Shop closed sign':'Shop open sign');
@@ -332,12 +345,6 @@ function setReceipt(kind,text){
   shop.querySelector('.register').dataset.receipt=kind;
   receiptStatus.textContent=text;
 }
-const responses={
-  milo:{correct:'That’s fair. Thank you!',low:'I hoped for a little more.',high:'That’s too much for this apple.'},
-  jun:{correct:'Brilliant! Thanks so much.',low:'That seems a little low.',high:'That seems a little steep.'},
-  nia:{correct:'Lovely. It’ll find a new home.',low:'I can’t let it go for that.',high:'No need to pay me that much.'},
-  rafi:{correct:'Perfect! See you again.',low:'Could you check my price?',high:'That’s a bit generous.'},
-};
 function submit(){
   if(!ready||shift.phase!=='trading')return;
   const result=submitPrice(shift,currentVisit.id,price.value);
@@ -356,9 +363,8 @@ function submit(){
     const failed=shift.phase==='failed';
     guideEvent({type:failed?'failed':'mistake'});
     setReceipt('wrong',failed?'Trust lost. Replay.':'Check the price.');
-    const reaction=responses[currentVisit.customer.id],doc=documentView(currentVisit);
-    const line=currentVisit.generated?(currentVisit.item.direction==='record'?'Could you check that entry?':currentVisit.item.direction==='return'?'Could you check my refund?':currentVisit.item.direction==='buy'?'Could you check the payment?':'Could you check the order total?'):doc?(doc.record?'Could you check that entry?':'Could you check the total?'):(result.direction==='too-low'?reaction.low:reaction.high);
-    customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line:failed?'I think we’ll close for today.':line});
+    const line=customerReaction(currentVisit.customer.id,currentVisit.item.direction,'incorrect',{errorDirection:result.direction,failed});
+    customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line});
     openObject('sprig',{focus:false,toggle:false});
     if(!failed)price.focus({preventScroll:true});
     else shop.querySelector('.talk-next').focus({preventScroll:true});
@@ -371,7 +377,7 @@ function submit(){
     receiptPage=shift.records.length-1;
     if(active==='sprig')closeObject({restore:false});
     else if(active==='ledger'||active?.startsWith('stock-')||active==='trust')render();
-    customerController.react({kind:'correct',face:currentVisit.customer.id,line:currentVisit.item.direction==='record'?'Perfect. That fixes my records.':responses[currentVisit.customer.id].correct});
+    customerController.react({kind:'correct',face:currentVisit.customer.id,line:customerReaction(currentVisit.customer.id,currentVisit.item.direction,'correct',{corrected:result.corrected})});
     // The next bell is available after the receipt/coin motion; state already committed.
     const receipt=shop.querySelector('.receipt');
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&shop.dataset.motion!=='reduced'){
@@ -392,7 +398,7 @@ price.addEventListener('input',()=>{
 customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig'||active==='policy'||active?.startsWith('stock-'))render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?'RENT UNPAID':chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(shift.phase==='failed'&&chosen().economy){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
+  onNext(visit){shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
   onReplay(){shift=createShift(shift.shiftId,{definition:shift.generatedDay});working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
 sync();

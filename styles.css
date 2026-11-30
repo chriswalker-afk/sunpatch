@@ -455,3 +455,18 @@
   .shop[data-training-shift=generated] [data-kind=inspect] .inspection-label p{font-size:13px;line-height:1.1}
   .shop[data-training-shift=generated] [data-kind=inspect] .detail-fact{gap:1px;line-height:1.1}
 }
+
+/* PR13: the physical plant tag and inspection stay readable without relying on colour. */
+.plant-tag{white-space:nowrap;font-variant-numeric:tabular-nums}
+.plant-note [data-community]{font-size:clamp(11px,1.1vw,15px);line-height:1.12;color:#46513a;font-weight:650}
+.plant-note .detail-fact strong{line-height:1.12}
+.plant-detail[data-health=struggling] .detail-art{filter:sepia(.2)}
+.plant-detail[data-health=critical] .detail-art{filter:sepia(.35)}
+/* The plant artwork itself changes shape; no motion or scale of the pot required. */
+.plant[data-health=critical] .art{transform:none}
+@media(max-height:650px) and (orientation:landscape){
+  .plant-tag{font-size:10px;padding:1px 3px}
+  .plant-note{gap:2px}
+  .plant-note .detail-fact strong{font-size:14px}
+  .plant-note [data-community]{font-size:11px}
+}

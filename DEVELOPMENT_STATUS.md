@@ -43,8 +43,10 @@ PR11 happy-path closing totals: cash $153.50, available $144.50, tax $9.00, inve
 
 - [PR #14](https://github.com/chriswalker-afk/sunpatch/pull/14) accepted and merged at `a7a166d2d37c1a57efd9a6e781997c5128998bb1`. Exact main run [46334307635](https://github.com/chriswalker-afk/sunpatch/actions/runs/46334307635) passed all seven QA jobs, deployment, public DNS, trusted HTTPS and all 17 published asset checksums. [Final deployment checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/14#issuecomment-7266108521). Gameplay remains PR11. Live site https://sunpatch.mrwalkermaths.com/.
 
-## Active gameplay milestone: PR12 — Dynamic customer generation
+## Accepted gameplay and production — PR12
 
-**Implementation candidate — acceptance pending.** Focused branch `pr12-dynamic-customer-generation` from accepted main `a7a166d2d37c1a57efd9a6e781997c5128998bb1`. See [PR12 contract and acceptance](docs/PR12.md). Live PR metadata and latest structured checkpoint are authoritative for exact SHA, CI results and visual inspection ledger. Do not confuse PR12 gameplay milestone with GitHub pull request number.
+PR #15 merged at `13e6c28ade86e37e7416bbef7803502a51cb7c63`. [Final checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/15#issuecomment-7266493766), [production run 46336957440](https://github.com/chriswalker-afk/sunpatch/actions/runs/46336957440): all 72 unit tests, 256 generated days, 60 training journeys, 10 economy journeys, 15 generated browser journeys, all five actual graphical layouts and exact HTTPS 18-file deployment verified. See [PR12 brief](docs/PR12.md).
 
-Next action: complete exact-head acceptance of the implementation PR, fix any issues, inspect actual five-layout screenshot evidence and merge only with user authorization after all applicable gates pass. Confirm exact main production deployment. The subsequent gameplay milestone is PR13 — Community; do not start it in this acceptance session.
+## Active gameplay milestone: PR13 — Community happiness and trust
+
+Implementation candidate on `pr13-community-trust`, acceptance pending. [PR13 brief](docs/PR13.md); latest PR checkpoint is authoritative for exact head/run/evidence. Preserve every inherited gate and inspect actual five-resolution captures before merge. No campaign persistence or supplier refusal in PR13. Next milestone after acceptance: PR14 — Campaign.
