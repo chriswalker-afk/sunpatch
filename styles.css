@@ -418,3 +418,26 @@
   .return-sheet .document-lines>div{padding-block:1px}
   .return-sheet .document-lines dd{line-height:1.08}
 }
+
+/* PR12: the existing wall notice becomes a compact day-planning slip. */
+.generated-slip{display:grid;gap:8px;min-width:0;align-content:center}
+.seed-row,.day-levels,.day-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:end}
+.seed-row{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.generated-slip label{display:grid;gap:2px;min-width:0;font:700 13px/1.1 system-ui,sans-serif;color:#59432d}
+.generated-slip input,.generated-slip select{width:100%;min-width:0;min-height:44px;border:1px solid #98794f;border-radius:4px;background:#fff2d2;color:#463b29;padding:4px 6px;font:650 14px system-ui,sans-serif}
+.generated-slip input{font-variant-numeric:tabular-nums}
+.generated-slip input[aria-invalid=true]{border:2px solid #924632}
+.generated-key{background:linear-gradient(#c7d29b,#a4b483);border-color:#728653;color:#34452e}
+.day-error{font:650 12px/1.15 system-ui,sans-serif;color:#8c402e}
+.day-error[hidden]{display:none}
+.generated-slip :is(input,select,button):focus-visible{outline:2px solid #36573f;outline-offset:1px}
+@media(max-height:650px) and (orientation:landscape){
+  .generated-slip{gap:4px;align-content:start}
+  .seed-row,.day-levels,.day-actions{gap:4px}
+  .generated-slip label{font-size:11px;gap:1px}
+  .generated-slip input,.generated-slip select{min-height:32px;padding:2px 3px;font-size:12px}
+  .generated-slip .economy-paper-key{min-height:34px;font-size:12px}
+  .day-error{font-size:11px}
+  .shop[data-training-shift=generated] .drawer>span{font-size:11px}
+  .shop[data-training-shift=generated] .drawer strong{font-size:14px}
+}
