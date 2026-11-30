@@ -9,14 +9,14 @@ const totalStars=r=>SHIFT_IDS.reduce((n,id)=>n+r.stars[id],0);
 const completedAll=(r,ids)=>ids.every(id=>r.stars[id]>=1);
 // Star-earned keepsakes are re-derived from stars; campaign keepsakes are recorded milestones.
 export const KEEPSAKES=Object.freeze([
-  {id:'sage-enamel',slot:'sign',name:'Sage enamel',hint:'6 training stars',earn:'Earn 6 training stars',rule:r=>totalStars(r)>=6},
-  {id:'terracotta',slot:'sign',name:'Terracotta',hint:'3 campaign days',earn:'Survive 3 campaign days',campaign:true},
-  {id:'moss-shell',slot:'shell',name:'Moss shell',hint:'Shifts 1–6 done',earn:'Complete Shifts 1–6',rule:r=>completedAll(r,SHIFT_IDS.slice(0,6))},
-  {id:'brass-shell',slot:'shell',name:'Brass shell',hint:'All 12 shifts done',earn:'Complete all 12 shifts',rule:r=>completedAll(r,SHIFT_IDS)},
-  {id:'reclaimed-timber',slot:'calculator',name:'Reclaimed timber',hint:'18 training stars',earn:'Earn 18 training stars',rule:r=>totalStars(r)>=18},
-  {id:'solar-cream',slot:'calculator',name:'Solar cream',hint:'All 36 stars',earn:'Earn all 36 training stars',rule:r=>totalStars(r)>=36},
-  {id:'sunflowers',slot:'window',name:'Sunflowers',hint:'A day at 90% trust',earn:'Close a campaign day at 90% trust or more',campaign:true},
-  {id:'heritage-tomatoes',slot:'window',name:'Heritage tomatoes',hint:'10 campaign days',earn:'Survive 10 campaign days',campaign:true}
+  {id:'sage-enamel',slot:'sign',name:'Sage enamel',hint:'6 stars',earn:'Earn 6 training stars',rule:r=>totalStars(r)>=6},
+  {id:'terracotta',slot:'sign',name:'Terracotta',hint:'3 days',earn:'Survive 3 campaign days',campaign:true},
+  {id:'moss-shell',slot:'shell',name:'Moss shell',hint:'Shifts 1–6',earn:'Complete Shifts 1–6',rule:r=>completedAll(r,SHIFT_IDS.slice(0,6))},
+  {id:'brass-shell',slot:'shell',name:'Brass shell',hint:'All 12 shifts',earn:'Complete all 12 shifts',rule:r=>completedAll(r,SHIFT_IDS)},
+  {id:'reclaimed-timber',slot:'calculator',name:'Reclaimed timber',hint:'18 stars',earn:'Earn 18 training stars',rule:r=>totalStars(r)>=18},
+  {id:'solar-cream',slot:'calculator',name:'Solar cream',hint:'36 stars',earn:'Earn all 36 training stars',rule:r=>totalStars(r)>=36},
+  {id:'sunflowers',slot:'window',name:'Sunflowers',hint:'90% trust day',earn:'Close a campaign day at 90% trust or more',campaign:true},
+  {id:'heritage-tomatoes',slot:'window',name:'Heritage tomatoes',hint:'10 days',earn:'Survive 10 campaign days',campaign:true}
 ].map(Object.freeze));
 export const SLOT_NAMES=Object.freeze({sign:'Shop sign paint',shell:'Sprig shell',calculator:'Calculator casing',window:'Window box'});
 const byId=new Map(KEEPSAKES.map(k=>[k.id,k]));
