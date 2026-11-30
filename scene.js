@@ -462,7 +462,7 @@ function chooseShift(id,options={}){
   byId.get('rent').focus({preventScroll:true});
 }
 function keepsakeLine(){return 'New keepsake: '+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'. Equip it in the album.';}
-function keepsakeNote(tag){return '<'+tag+' class="keepsake-note" data-keepsake-note>New keepsake: <b>'+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'</b><span class="keepsake-hint">. Equip it in the album.</span></'+tag+'>';}
+function keepsakeNote(tag){return '<'+tag+' class="keepsake-note" data-keepsake-note><span class="keepsake-full">New keepsake: <b>'+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'</b><span class="keepsake-hint">. Equip it in the album.</span></span><span class="keepsake-short" aria-hidden="true">New keepsake'+(keepsakeNews.length>1?'s':'')+'!</span></'+tag+'>';}
 function ledgerStars(){const n=starsFor({phase:shift.phase,completed:shift.completedVisits,firstAttemptCorrect:shift.firstAttemptCorrect,visits:chosen().visits.length});return '<span class="ledger-stars" data-stars="'+n+'" aria-label="'+starLabel(n)+'">'+starText(n)+'</span>';}
 // Award once at a closed boundary from authoritative state; failures award nothing.
 function awardProgress(){

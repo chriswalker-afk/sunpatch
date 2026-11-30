@@ -519,8 +519,11 @@
 :root[data-keepsake-calculator=solar-cream] .calculator{background:linear-gradient(118deg,#fffaf0,#f1e4c2 60%,#dccb9e);border-color:#9c8a62;box-shadow:inset 0 0 0 3px #fffdf6,inset 0 -6px 6px #8c7b5a30,0 6px 0 #9c8a62,0 9px 12px #53372a55}
 .ledger-stars{display:block;font-size:clamp(17px,1.6vw,24px);letter-spacing:.1em;color:#7a5522;line-height:1.1}
 .keepsake-note b{font:inherit;font-weight:800;color:inherit}
+.keepsake-note .keepsake-short{display:none}
 .keepsake-note{display:block;margin:4px 0 0;padding:3px 6px;background:#eef3d9;border:1px solid #6f8a5c;border-radius:4px;color:#2f4a37;font-weight:700;font-size:clamp(12px,1vw,15px);line-height:1.2}
 .shop[data-keepsake-news] .coach-tag{background:#eef3d9;border-color:#4d6b52;color:#2f4a37}
 @media(max-height:440px) and (orientation:landscape){.journal[data-keepsake-open]>strong,.journal[data-keepsake-open]>.ledger-delta{display:none}.journal .keepsake-note{font-size:13px;padding:2px 4px;margin-top:2px}.ledger-stars{font-size:15px}}
 @media(max-height:440px) and (orientation:landscape){.keepsake-note .keepsake-hint{display:none}.journal .keepsake-note{margin:1px 0 3px}}
 @media(max-height:440px) and (orientation:landscape){.journal .keepsake-note{margin:0 0 1px;padding:1px 3px;line-height:1.08}}
+@media(max-height:440px) and (orientation:landscape){.journal .keepsake-note .keepsake-full{display:none}.journal .keepsake-note .keepsake-short{display:inline}}
+@media(max-height:440px) and (orientation:landscape){.campaign-slip .keepsake-note .keepsake-full{display:none}.campaign-slip .keepsake-note .keepsake-short{display:inline}}

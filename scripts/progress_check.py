@@ -82,7 +82,8 @@ def run_progress(browser,url,sizes,out,answer,money):
         assert record()['stars']['1']==3 and stored()==before,'replay must never lower stars'
         # Six stars earns the first keepsake: ledger line plus one Sprig beat, no modal.
         play('2',SHIFT2,0)
-        assert 'Sage enamel' in p.locator('[data-keepsake-note]').inner_text()
+        # Compact ledgers show a short line; the name is announced by Sprig and shown in the album.
+        assert ('New keepsake!' if h<=440 else 'Sage enamel') in p.locator('[data-keepsake-note]').inner_text()
         tag=p.locator('[data-preview=sprig] .coach-tag');assert tag.is_visible() and tag.inner_text()=='New keepsake!'
         assert 'Sage enamel' in p.locator('#coach-live').inner_text()
         assert record()['unlocks']==['sage-enamel'] and record()['equipped']['sign']=='default'
@@ -166,7 +167,8 @@ def run_progress(browser,url,sizes,out,answer,money):
             click('.talk-next')
         phase('complete')
         p.wait_for_function("document.querySelector('.shop').dataset.progressSave==='ok'")
-        assert 'Sunflowers' in p.locator('[data-keepsake-note]').inner_text()
+        assert ('New keepsake!' if h<=440 else 'Sunflowers') in p.locator('[data-keepsake-note]').inner_text()
+        assert 'Sunflowers' in p.locator('#coach-live').inner_text()
         assert record()['unlocks']==['sage-enamel','sunflowers'] and record()['equipped']['sign']=='sage-enamel'
         assert p.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 96 percent'
         shot('campaign-unlock')
