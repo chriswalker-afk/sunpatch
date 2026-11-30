@@ -45,6 +45,31 @@ def run_storefront(browser,url,sizes,out):
         p.go_back();p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'");assert saved()==raw
         back();click('#new');click('[data-start-generated]');click('[data-campaign-cancel]');assert saved()==raw
         back()
+        # Cross-tab lease: a real second storefront Continue must not write.
+        click('#continue');p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
+        other=ctx.new_page()
+        other.goto(home);other.locator('#continue').click()
+        other.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='conflict'")
+        assert saved()==raw
+        other.locator('[data-preview=sign]').click()
+        other.once('dialog',lambda d:d.dismiss())
+        other.locator('[data-storefront]').click()
+        assert 'shop.html' in other.url and saved()==raw
+        other.once('dialog',lambda d:d.accept())
+        other.locator('[data-storefront]').click()
+        other.locator('#continue').wait_for()
+        assert saved()==raw
+        other.close()
+        back()
+        # Explicit replacement with a different deterministic seed.
+        click('#new');p.locator('[data-day-seed]').fill('42');click('[data-start-generated]')
+        assert saved()==raw
+        click('[data-campaign-confirm]')
+        p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
+        replacement=saved();assert replacement!=raw
+        assert p.evaluate("JSON.parse(localStorage.getItem('sunpatch.campaign.v1')).settings.seed")==42
+        raw=replacement
+        back()
         for page in (0,1,2):
             count=6 if page<2 else 4
             for i in range(count):
@@ -63,4 +88,20 @@ def run_storefront(browser,url,sizes,out):
         assert saved()=='broken'
         assert not errors,errors
         ctx.close()
+        for unavailable in (False,True):
+            isolated=browser.new_context(viewport={'width':w,'height':h},reduced_motion='reduce')
+            q=isolated.new_page()
+            q.add_init_script("Storage.prototype.getItem=function(){throw new DOMException('blocked','SecurityError')}" if unavailable else "Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}")
+            q.goto(home)
+            assert q.locator('#continue').is_disabled()
+            assert ('Storage unavailable' if unavailable else 'No saved campaign') in q.locator('#slot-status').inner_text()
+            q.locator('#new').click();q.locator('[data-day-seed]').fill('42')
+            q.locator('[data-start-generated]').click();q.locator('[data-campaign-confirm]').click()
+            q.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave!=='ok' && document.querySelector('.shop')?.hasAttribute('data-campaign-day')")
+            q.locator('[data-preview=sign]').click()
+            q.once('dialog',lambda d:d.dismiss());q.locator('[data-storefront]').click()
+            assert 'shop.html' in q.url
+            q.once('dialog',lambda d:d.accept());q.locator('[data-storefront]').click()
+            q.locator('#continue').wait_for();assert q.locator('#continue').is_disabled()
+            isolated.close()
         print(f'PR15 storefront journeys {w}x{h} passed',flush=True)
