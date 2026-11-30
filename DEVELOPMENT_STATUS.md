@@ -54,3 +54,6 @@ PR #16 merged at 5dfcb90e47200219296a73621897bbcf5c3c86a2. Exact main run [46340
 ## Active gameplay milestone: PR14 — Campaign progression and local saves
 
 Candidate on `pr14-campaign-saves`, [GitHub PR #17](https://github.com/chriswalker-afk/sunpatch/pull/17). See [PR14 brief](docs/PR14.md) and the latest persistent PR checkpoint for exact head, run, results and blockers. Preserve all inherited gates and inspect actual captures across all five sizes before merging. PR15 home screen is deferred.
+
+## PR15 — Home and storefront navigation
+PR14 production accepted at 3cf6bbd6ede2fba0d4b30f80f012f8b412ea8849 ([checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/17#issuecomment-7267456100)). PR15 implementation branch pr15-storefront; see docs/PR15.md and latest PR checkpoint. Acceptance pending.

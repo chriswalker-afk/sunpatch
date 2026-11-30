@@ -1,3 +1,4 @@
+import {entryIntent,readMotion,writeMotion} from './navigation.js';
 import {economySummary} from './economy.js';
 import {createCampaign,campaignSubmit,campaignAdvance,campaignRollover,campaignSummary,dailySummary} from './campaign.js';
 import {localCampaignStore,SAVE_KEY} from './campaign-save.js';
@@ -27,7 +28,8 @@ const byId = new Map(triggers.map(trigger => [trigger.dataset.preview, trigger])
 let active = null;
 let lotPage=0;
 let guidePage = 'produce';
-let motion = 'system';
+let motion = readMotion(()=>window.localStorage);
+shop.dataset.motion=motion;
 let currentVisit = VISITS[0];
 let shift=createShift(), ready=false, working=null, receiptPage=0, tutorial=createTutorial();
 const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm'), receiptStatus=shop.querySelector('#receipt-status');
@@ -101,7 +103,8 @@ function campaignPanel(){
   const actions=(...items)=>'<div class="campaign-actions">'+items.join('')+'</div>';
   const slip=(title,html)=>({kind:'campaign-menu',title,html:'<div class="campaign-slip">'+html+'</div>'});
   if(rentView==='campaign-confirm'){
-    return slip('New campaign?', '<p>Start a new shop? This replaces the saved campaign.</p>'+actions(campaignButton('data-campaign-cancel','Cancel'),campaignButton('data-campaign-confirm','Start new')));
+    const message=slot.status==='empty'?'Open a new shop? Begin your campaign.':slot.status==='unavailable'?'Storage unavailable. This shop may not save.':slot.status==='invalid'?'Start a new shop? This replaces the unreadable save.':'Start a new shop? This replaces the saved campaign.';
+    return slip('New campaign?', '<p>'+message+'</p>'+actions(campaignButton('data-campaign-cancel','Cancel'),campaignButton('data-campaign-confirm','Start new')));
   }
   if(rentView==='campaign-status'&&campaign){
     const s=campaign.shift,e=economySummary(s),closed=s.phase==='complete',failed=s.phase==='failed';
@@ -201,7 +204,7 @@ function describe(id) {
       if(['generated','campaign-settings'].includes(rentView))return {kind:'generated-menu',title:rentView==='campaign-settings'?'Plan a campaign':'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>'+(rentView==='campaign-settings'?'Review start':'Open shop')+'</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
       return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
-    case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(campaign&&isClosed()?'Campaign closed. Ring for choices.':shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
+    case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(campaign&&isClosed()?'Campaign closed. Ring for choices.':shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p><button type="button" class="economy-paper-key" data-storefront>Return to storefront</button></div>'};
     case 'radio': return {kind:'radio',title:'Workshop radio',html:'<div class="radio-detail"><div class="radio-face"><span class="radio-grille"></span><span class="radio-dial" aria-hidden="true">♫</span></div><div class="radio-settings"><p>Radio is quiet.</p><button type="button" class="motion-switch" aria-pressed="'+(motion==='reduced')+'">Reduce motion <span class="switch-state">'+(motion==='reduced'?'On':'System')+'</span></button></div></div>'};
     default: throw new Error('Unknown scene object: '+id);
   }
@@ -303,6 +306,7 @@ function showCampaignStatus(){
   rentView='campaign-status';render();title.focus({preventScroll:true});
 }
 body.addEventListener('click', event => {
+  if(event.target.closest('[data-storefront]')){if(!customerController.canSwitch()||leasePending)return;if(campaign&&saveStatus!=='ok'&&!window.confirm('Leave without saving this campaign copy?'))return;leavingForHome=true;releaseCampaignLease();location.assign('./index.html');return;}
   if(active==='rent'){
     const action=event.target.closest('button');
     if(action?.hasAttribute('data-campaign-menu')){rentView='campaign-menu';render();title.focus({preventScroll:true});return;}
@@ -389,7 +393,7 @@ body.addEventListener('click', event => {
   const toggle = event.target.closest('.motion-switch');
   if (toggle && active==='radio') {
     motion = motion==='reduced'?'system':'reduced';
-    shop.dataset.motion = motion;
+    shop.dataset.motion = motion;writeMotion(()=>window.localStorage,motion);
     render();
     body.querySelector('.motion-switch').focus({preventScroll:true});
   }
@@ -559,3 +563,18 @@ customerController=mountCustomers(shop,{
 });
 sync();
 
+
+const entry=entryIntent(location.search);
+if(entry!=='practice'){
+ const launch=()=>{if(!customerController.canSwitch()){setTimeout(launch,50);return;}
+ if(entry==='resume'||entry==='new'||entry==='generated'){
+  openObject('rent',{toggle:false});rentView=entry==='generated'?'generated':'campaign-menu';render();
+  if(entry==='resume'&&parked)void enterCampaign(parked);
+  if(entry==='new')body.querySelector('[data-campaign-new]')?.click();
+ }else chooseShift(entry);
+ };launch();
+}
+let leavingForHome=false;
+window.addEventListener('pagehide',()=>releaseCampaignLease());
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+window.addEventListener('beforeunload',event=>{if(!leavingForHome&&campaign&&saveStatus!=='ok'){event.preventDefault();event.returnValue='';}});

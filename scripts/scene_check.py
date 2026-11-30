@@ -27,7 +27,7 @@ try:
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("response", lambda response: errors.append(str(response.status)+" "+response.url) if response.status >= 400 else None)
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
         assert not errors, errors
         page.wait_for_function("!document.querySelector('.confirm').disabled")
         page.locator("#price").fill("2.50")
@@ -172,7 +172,7 @@ try:
             assert target.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             for index,(name,item,base,condition,action) in enumerate(expected):
                 assert page.locator('.window').get_attribute('data-customer')==name
                 assert page.locator('.window').get_attribute('data-phase')=='ready'
@@ -233,7 +233,7 @@ try:
         # Dedicated mistake, correction, calculator and ledger layouts at each size.
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             calc=page.locator('.calculator')
             for key in ['5','*','0','.','5','=']:
                 calc.locator('[data-calc="'+key+'"]').click()
@@ -288,7 +288,7 @@ try:
         # Sprig's optional, action-driven tutorial at all supported sizes.
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             def guide_shot(name):
                 panel=page.locator('#object-workbench')
                 if panel.is_visible():
@@ -377,7 +377,7 @@ try:
                           ['5.40','9.20','8.10','18.40','4.32','13.80']]
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             for skill in [7,4,1,6,3,5,2]:
                 open_prop(page,'rent')
                 assert page.locator('.shift-card').count()==8
@@ -491,7 +491,7 @@ try:
                           ['19.80','12.00','35.00','21.60','33.00','42.00']]
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             def advanced_panel(name,capture=True):
                 panel=page.locator('#object-workbench')
                 assert panel.is_visible()
@@ -613,7 +613,7 @@ try:
         # Live inventory, individual lots, separation of compost and saleable stock.
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             page.wait_for_function("!document.querySelector('.confirm').disabled")
             def count_stock(key):
                 return page.locator('[data-preview=stock-'+key+'] b').inner_text()
@@ -692,7 +692,7 @@ try:
         # Economy acceptance: the same two deterministic paths at every viewport.
         for width,height in SIZES:
             page.set_viewport_size({"width":width,"height":height})
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
             page.wait_for_function("!document.querySelector('.confirm').disabled")
             def eco_shot(name):
                 page.screenshot(path=str(OUT/f"{width}x{height}-economy-{name}.png"),animations="disabled")
@@ -867,7 +867,7 @@ try:
                 page.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
             for case in generated_cases:
                 day=case['day'];kind=case['type']
-                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
                 generated_ready()
                 generated_menu()
                 seed=page.locator('[data-day-seed]')
@@ -957,7 +957,7 @@ try:
             # PR13: two extra generated journeys per viewport, actual input and bell.
             day=generated_cases[1]['day']
             def community_start():
-                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
                 generated_ready()
                 generated_menu()
                 page.locator('[data-day-seed]').fill(str(day['seed']))
@@ -1083,13 +1083,15 @@ try:
             community_shot('replay')
             print(f"PASS community corrected and trust-failure generated journeys {width}x{height}")
 
+        from storefront_check import run_storefront
+        run_storefront(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT)
         from campaign_check import run_campaign
-        run_campaign(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money,assert_expanded_layout)
+        run_campaign(browser,f"http://127.0.0.1:{server.server_port}/shop.html",SIZES,OUT,generated_answer,gen_money,assert_expanded_layout)
 
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
-        animated.goto(f"http://127.0.0.1:{server.server_port}/")
+        animated.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
         animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
         animated.locator('.talk-next').click()
         animated.locator('.talk-next').click()
@@ -1124,7 +1126,7 @@ try:
         print("PASS animated record-only receipt return without coin exchange")
         assert not errors, errors
         touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
-        touch.goto(f"http://127.0.0.1:{server.server_port}/")
+        touch.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
         touch.locator("[data-preview=sprig]").tap()
         assert touch.locator("#object-workbench").is_visible()
         touch.locator("[data-preview=ledger]").tap()
@@ -1214,7 +1216,7 @@ try:
         print("PASS generated day selection, trust correction and plant inspection by touch")
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         # Trust failure ends play; replay resets the entire shift.
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
         for k in range(8):
             page.locator('#price').fill(str(10+k))
             page.locator('.confirm').click()

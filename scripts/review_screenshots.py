@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-")) else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -65,3 +65,7 @@ emit("community-journeys",["community-"+n for n in ("correction","closing-ledger
 emit("campaign-entry",["campaign-"+n for n in ("entry","confirm","opening","mistake-reload","settled-reload")],thumbw=610)
 emit("campaign-progression",["campaign-"+n for n in ("close","close-reload","next-opening","history","archive")],thumbw=610)
 emit("campaign-recovery",["campaign-"+n for n in ("failure","corrupt","unsaved")],thumbw=610)
+
+emit("storefront-home",["storefront-"+n for n in ("empty","saved","corrupt","returned","return-sign")],thumbw=610)
+emit("storefront-objects",["storefront-"+n for n in ("training","handbook-second","handbook-extra","progress","album","settings","motion-on","guide")],thumbw=610)
+emit("storefront-entry",["storefront-"+n for n in ("setup","confirmation","replacement-confirmation","resumed","unsaved-sign","unavailable-sign")],thumbw=610)
