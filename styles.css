@@ -470,3 +470,24 @@
   .plant-note .detail-fact strong{font-size:14px}
   .plant-note [data-community]{font-size:11px}
 }
+
+
+/* PR14: short campaign slips use the existing physical wall notice and ledger. */
+.economy-choices:has([data-campaign-menu]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.campaign-slip{display:grid;gap:6px;min-width:0;align-content:center}
+.campaign-slip p,.campaign-slip small{font:650 14px/1.15 system-ui,sans-serif;overflow-wrap:anywhere}
+.campaign-slip small{color:#586b48}
+.campaign-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.campaign-actions button:disabled{opacity:.5;cursor:default}
+.campaign-actions:has([data-campaign-leave]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.campaign-history{min-width:0;gap:3px}
+.campaign-history [data-history-day]{font-size:clamp(12px,1.1vw,16px);text-align:center}
+.campaign-accounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px}
+.campaign-history small{font:650 12px/1.15 system-ui,sans-serif;overflow-wrap:anywhere}
+@media(max-height:440px) and (orientation:landscape){
+  .campaign-slip{gap:2px}.campaign-slip p,.campaign-slip small{font-size:11px;line-height:1.1}
+  .campaign-actions{gap:2px}.campaign-actions button{font-size:11px;min-height:40px;padding:2px}
+  .economy-choices:has([data-campaign-menu]){gap:2px}.economy-choices:has([data-campaign-menu]) button{font-size:11px;padding:2px}
+  .campaign-history{gap:1px}.campaign-history small{font-size:10px;line-height:1.05}
+  .campaign-accounts{gap:0 3px}.campaign-accounts .account-line{font-size:10px}
+}

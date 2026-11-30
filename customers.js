@@ -3,7 +3,7 @@ import {documentView} from './visit-pricing.js';
 
 const href = id => 'assets/objects.svg#'+id;
 const stockKey = v => v.item.stockKey;
-export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=()=>{},onReplay=()=>{}}={}) {
+export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=()=>{},onReplay=()=>{},onClosed=()=>false}={}) {
   const stage = shop.querySelector('.window');
   const portrait = stage.querySelector('.customer');
   const speech = stage.querySelector('.speech');
@@ -34,7 +34,8 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     const bell=settled||failed||finished;
     const face=outcome?.face||b.face;
     portrait.querySelector('use').setAttribute('href',href(face));
-    line.textContent=finished?(closingFailed?(shop.dataset.failure==='trust'?'Trust lost. Ring to replay.':'Rent unpaid. Ring to replay.'):v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
+    const campaign=!!shop.dataset.campaignDay;
+    line.textContent=finished&&campaign?(closingFailed?'Campaign ended. Ring for choices.':'Day closed. Ring for next day.'):finished?(closingFailed?(shop.dataset.failure==='trust'?'Trust lost. Ring to replay.':'Rent unpaid. Ring to replay.'):v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
     stage.dataset.customer=v.customer.id;
     stage.dataset.beat=String(beat);
     stage.dataset.expression=face;
@@ -42,8 +43,8 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     prev.setAttribute('aria-disabled',String(busy||bell||(!outcome&&beat===0)));
     next.setAttribute('aria-disabled',String(busy||(!bell&&last&&!outcome)));
     next.dataset.last=String(bell||last);
-    next.querySelector('.talk-bell span').textContent=finished||failed?'Replay':settled&&visitIndex===visits.length-1?'Close':settled?'Next':last?'Trade':'Next';
-    const label=finished||failed?(v.economy?'Replay shop day':v.shiftId?'Replay training shift':'Replay practice shift'):settled?(visitIndex===visits.length-1?(v.economy?'Close shop and settle rent':v.shiftId?'Close training shift':'Close practice shift'):'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
+    next.querySelector('.talk-bell span').textContent=finished||failed?(campaign?'Choices':'Replay'):settled&&visitIndex===visits.length-1?'Close':settled?'Next':last?'Trade':'Next';
+    const label=finished||failed?(campaign?'Campaign choices':v.economy?'Replay shop day':v.shiftId?'Replay training shift':'Replay practice shift'):settled?(visitIndex===visits.length-1?(v.economy?'Close shop and settle rent':v.shiftId?'Close training shift':'Close practice shift'):'Call next customer'):last&&!outcome?'Confirm price on the till first':'Next dialogue line';
     next.setAttribute('aria-label',label);next.title=label;
   }
   function showVisit({clearDraft=false}={}) {
@@ -132,7 +133,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
   });
   next.addEventListener('click',()=>{
     if(busy)return;
-    if(finished||outcome?.kind==='failed'){void changeVisit(true);return;}
+    if(finished||outcome?.kind==='failed'){if(!onClosed())void changeVisit(true);return;}
     if(outcome?.kind==='correct'){void changeVisit();return;}
     if(outcome){outcome=null;updateBeat();return;}
     if(beat===visit().beats.length-1)return;
@@ -146,10 +147,19 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
   return {
     currentVisit:visit,
     canSwitch(){return !busy;},
-    switchVisits(nextVisits){
+    switchVisits(nextVisits,restore=null){
       if(busy||!Array.isArray(nextVisits)||!nextVisits.length)return false;
-      cancelAnimations();busy=true;onReady(false);visits=nextVisits;visitIndex=0;beat=0;
-      showVisit({clearDraft:true});updateBeat();
+      cancelAnimations();busy=true;onReady(false);visits=nextVisits;visitIndex=restore?.index||0;beat=0;
+      showVisit({clearDraft:true});
+      if(restore){
+        outcome=restore.reaction||null;beat=outcome?visit().beats.length-1:0;
+        finished=restore.phase==='complete'||(restore.phase==='failed'&&!restore.trustFailed);
+        closingFailed=restore.phase==='failed';
+        if(finished)portrait.style.visibility='hidden';
+        if(finished||restore.phase==='settled')trayArt.style.visibility='hidden';
+        stage.dataset.phase=finished?restore.phase:'ready';busy=false;updateBeat();onReady(true);return true;
+      }
+      updateBeat();
       void arrive().then(()=>{busy=false;updateBeat();onReady(true);});
       return true;
     },
