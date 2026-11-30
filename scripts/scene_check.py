@@ -891,141 +891,7 @@ try:
                 assert page.locator('.shop').get_attribute('data-day-seed')==str(day['seed'])
                 assert page.locator('.shop').get_attribute('data-day-maths')==day['maths']
                 assert page.locator('.shop').get_attribute('data-day-cash')==day['cashLevel']
-                opening='
-        # departure, and resize cancellation to run after a real settlement.
-        animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
-        animated.goto(f"http://127.0.0.1:{server.server_port}/")
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        animated.locator('.talk-next').click()
-        animated.locator('.talk-next').click()
-        animated.locator('#price').fill('2.50')
-        animated.locator('.confirm').click()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        animated.locator('.talk-next').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
-        animated.locator('.talk-next').click(force=True)
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='presenting'")
-        animated.screenshot(path=str(OUT/"customer-handoff.png"))
-        animated.set_viewport_size({"width":1024,"height":768})
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('.window').get_attribute('data-customer')=='jun'
-        assert animated.locator('#price').input_value()==''
-        assert animated.locator('#handoff-layer svg').count()==0
-        assert animated.locator('.tray .art').is_visible()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        print("PASS animated arrival/departure/handoff and resize cancellation")
-        # Exercise record-only receipt return with normal motion enabled.
-        animated.locator('[data-preview=rent]').click()
-        animated.locator('.shift-page-turn').click()
-        animated.locator('[data-shift-id="10"]').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        animated.locator('#price').fill('30.00')
-        animated.locator('.confirm').click()
-        assert animated.locator('#receipt-status').inner_text()=='RECORDED'
-        assert animated.locator('#handoff-layer .handoff-art').count()==1
-        assert animated.locator('#handoff-layer .handoff-coin').count()==0
-        animated.wait_for_function("document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('#handoff-layer svg').count()==0
-        print("PASS animated record-only receipt return without coin exchange")
-        assert not errors, errors
-        touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
-        touch.goto(f"http://127.0.0.1:{server.server_port}/")
-        touch.locator("[data-preview=sprig]").tap()
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator("[data-preview=ledger]").tap()
-        assert touch.locator("[aria-expanded=true]").count() == 1
-        assert touch.locator("[data-preview=ledger]").get_attribute("aria-expanded") == "true"
-        touch.locator("[data-preview=policy]").tap()
-        touch.locator("[data-guide-page=supplies]").tap()
-        assert touch.locator("[data-guide-page=supplies]").get_attribute("aria-pressed") == "true"
-        touch.locator("#price").tap()
-        touch.locator("#price").fill("2.50")
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator(".object-close").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        assert touch.locator("#price").input_value() == "2.50"
-        touch.locator("[data-preview=item]").tap()
-        touch.locator("[data-preview=item]").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        touch.locator('.talk-next').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='1'
-        touch.locator('.talk-prev').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='0'
-        assert touch.locator('#price').input_value()=='2.50'
-        touch.locator('[data-calc="5"]').tap()
-        touch.locator('[data-calc="*"]').tap()
-        touch.locator('[data-calc="2"]').tap()
-        touch.locator('[data-calc="="]').tap()
-        assert touch.locator('.calc-value').inner_text()=='10'
-        touch.locator('.confirm').tap()
-        assert touch.locator('.drawer strong').inner_text()=='$97.50'
-        assert touch.locator('.confirm').is_disabled()
-        touch.locator('[data-preview=stock-compost-only]').tap()
-        assert touch.locator('.lot-count').inner_text()=='Lot ×1 · Compost only'
-        touch.locator('.object-close').tap()
-        touch.locator('[data-preview=stock-seeds]').tap()
-        touch.locator('[data-lot-step]').tap()
-        assert touch.locator('.hanging-tag').get_attribute('data-lot-id')=='seeds-heritage'
-        touch.locator('.object-close').tap()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
-        touch.locator('[data-preview=rent]').tap()
-        touch.locator('.shift-page-turn').tap()
-        touch.locator('[data-shift-id="11"]').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        touch.locator('[data-preview=item]').tap()
-        assert touch.locator('.document-target dd').inner_text()=='?'
-        touch.locator('.object-close').tap()
-        touch.locator('#price').fill('40.00')
-        touch.locator('.confirm').tap()
-        assert touch.locator('#receipt-status').inner_text()=='RECORDED'
-        touch.locator('[data-preview=rent]').tap()
-        touch.locator('[data-economy-menu]').tap()
-        touch.locator('[data-shift-id=economy-tight]').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        touch.locator('[data-preview=rent]').tap()
-        assert touch.locator('[data-rent-status=open]').is_visible()
-        touch.locator('.object-close').tap()
-        touch.locator('#price').fill('90.00')
-        touch.locator('.confirm').tap()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.shop').dataset.shift==='failed'")
-        assert touch.locator('[data-rent-status=failed]').is_visible()
-        # Generated day settings and the real till are reachable by touch.
-        touch.locator('[data-shift-menu]').tap()
-        touch.locator('.shift-page-turn').tap()
-        touch.locator('[data-economy-menu]').tap()
-        touch.locator('[data-generated-menu]').tap()
-        first=generated_cases[0]['day']
-        touch.locator('[data-day-seed]').tap()
-        touch.locator('[data-day-seed]').fill(str(first['seed']))
-        touch.locator('[data-maths-level]').select_option(first['maths'])
-        touch.locator('[data-cash-level]').select_option(first['cashLevel'])
-        touch.locator('[data-start-generated]').tap()
-        touch.wait_for_function("document.querySelector('.shop').dataset.trainingShift==='generated' && !document.querySelector('.confirm').disabled")
-        touch.locator('#price').fill(gen_money(generated_answer(first['visits'][0])))
-        touch.locator('.confirm').tap()
-        assert touch.locator('.shop').get_attribute('data-shift')=='settled'
-        print("PASS generated day selection and settlement by touch")
-        print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
-        # Trust failure ends play; replay resets the entire shift.
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
-        for k in range(8):
-            page.locator('#price').fill(str(10+k))
-            page.locator('.confirm').click()
-        assert page.locator('.shop').get_attribute('data-shift')=='failed'
-        assert page.locator('.confirm').is_disabled()
-        assert page.locator('.drawer strong').inner_text()=='$100.00'
-        page.locator('.talk-next').click()
-        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        assert page.locator('.shop').get_attribute('data-shift')=='trading'
-        assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
-        assert not errors, errors
-        browser.close()
-finally:
-    server.shutdown()
-print("PASS scene checks; screenshots are evidence for human review, not a visual approval.")
-+gen_money(day['opening']['cashCents'])
+                opening='$'+gen_money(day['opening']['cashCents'])
                 assert page.locator('.drawer strong').inner_text()==opening
                 for j,v in enumerate(day['visits']):
                     item=v['item'];skill=v.get('underlyingSkill',v['skill'])
@@ -1034,125 +900,7 @@ print("PASS scene checks; screenshots are evidence for human review, not a visua
                     assert page.locator('#customer-name').inner_text()==v['customer']['name']
                     known=item.get('baseCents')
                     if 'document' in item: known=next(iter(item['document'].values()))
-                    assert page.locator('#item-base').inner_text()=='
-        # departure, and resize cancellation to run after a real settlement.
-        animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
-        animated.goto(f"http://127.0.0.1:{server.server_port}/")
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        animated.locator('.talk-next').click()
-        animated.locator('.talk-next').click()
-        animated.locator('#price').fill('2.50')
-        animated.locator('.confirm').click()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        animated.locator('.talk-next').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='departing'")
-        animated.locator('.talk-next').click(force=True)
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='presenting'")
-        animated.screenshot(path=str(OUT/"customer-handoff.png"))
-        animated.set_viewport_size({"width":1024,"height":768})
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('.window').get_attribute('data-customer')=='jun'
-        assert animated.locator('#price').input_value()==''
-        assert animated.locator('#handoff-layer svg').count()==0
-        assert animated.locator('.tray .art').is_visible()
-        assert animated.locator('.drawer strong').inner_text()=='$97.50'
-        print("PASS animated arrival/departure/handoff and resize cancellation")
-        # Exercise record-only receipt return with normal motion enabled.
-        animated.locator('[data-preview=rent]').click()
-        animated.locator('.shift-page-turn').click()
-        animated.locator('[data-shift-id="10"]').click()
-        animated.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        animated.locator('#price').fill('30.00')
-        animated.locator('.confirm').click()
-        assert animated.locator('#receipt-status').inner_text()=='RECORDED'
-        assert animated.locator('#handoff-layer .handoff-art').count()==1
-        assert animated.locator('#handoff-layer .handoff-coin').count()==0
-        animated.wait_for_function("document.querySelector('.talk-next').getAttribute('aria-disabled')==='false'")
-        assert animated.locator('#handoff-layer svg').count()==0
-        print("PASS animated record-only receipt return without coin exchange")
-        assert not errors, errors
-        touch = browser.new_page(viewport={"width":844,"height":390}, has_touch=True, is_mobile=True, reduced_motion="reduce")
-        touch.goto(f"http://127.0.0.1:{server.server_port}/")
-        touch.locator("[data-preview=sprig]").tap()
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator("[data-preview=ledger]").tap()
-        assert touch.locator("[aria-expanded=true]").count() == 1
-        assert touch.locator("[data-preview=ledger]").get_attribute("aria-expanded") == "true"
-        touch.locator("[data-preview=policy]").tap()
-        touch.locator("[data-guide-page=supplies]").tap()
-        assert touch.locator("[data-guide-page=supplies]").get_attribute("aria-pressed") == "true"
-        touch.locator("#price").tap()
-        touch.locator("#price").fill("2.50")
-        assert touch.locator("#object-workbench").is_visible()
-        touch.locator(".object-close").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        assert touch.locator("#price").input_value() == "2.50"
-        touch.locator("[data-preview=item]").tap()
-        touch.locator("[data-preview=item]").tap()
-        assert touch.locator("#object-workbench").is_hidden()
-        touch.locator('.talk-next').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='1'
-        touch.locator('.talk-prev').tap()
-        assert touch.locator('.window').get_attribute('data-beat')=='0'
-        assert touch.locator('#price').input_value()=='2.50'
-        touch.locator('[data-calc="5"]').tap()
-        touch.locator('[data-calc="*"]').tap()
-        touch.locator('[data-calc="2"]').tap()
-        touch.locator('[data-calc="="]').tap()
-        assert touch.locator('.calc-value').inner_text()=='10'
-        touch.locator('.confirm').tap()
-        assert touch.locator('.drawer strong').inner_text()=='$97.50'
-        assert touch.locator('.confirm').is_disabled()
-        touch.locator('[data-preview=stock-compost-only]').tap()
-        assert touch.locator('.lot-count').inner_text()=='Lot ×1 · Compost only'
-        touch.locator('.object-close').tap()
-        touch.locator('[data-preview=stock-seeds]').tap()
-        touch.locator('[data-lot-step]').tap()
-        assert touch.locator('.hanging-tag').get_attribute('data-lot-id')=='seeds-heritage'
-        touch.locator('.object-close').tap()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.customer==='jun' && document.querySelector('.window').dataset.phase==='ready'")
-        touch.locator('[data-preview=rent]').tap()
-        touch.locator('.shift-page-turn').tap()
-        touch.locator('[data-shift-id="11"]').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        touch.locator('[data-preview=item]').tap()
-        assert touch.locator('.document-target dd').inner_text()=='?'
-        touch.locator('.object-close').tap()
-        touch.locator('#price').fill('40.00')
-        touch.locator('.confirm').tap()
-        assert touch.locator('#receipt-status').inner_text()=='RECORDED'
-        touch.locator('[data-preview=rent]').tap()
-        touch.locator('[data-economy-menu]').tap()
-        touch.locator('[data-shift-id=economy-tight]').tap()
-        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
-        touch.locator('[data-preview=rent]').tap()
-        assert touch.locator('[data-rent-status=open]').is_visible()
-        touch.locator('.object-close').tap()
-        touch.locator('#price').fill('90.00')
-        touch.locator('.confirm').tap()
-        touch.locator('.talk-next').tap()
-        touch.wait_for_function("document.querySelector('.shop').dataset.shift==='failed'")
-        assert touch.locator('[data-rent-status=failed]').is_visible()
-        print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
-        # Trust failure ends play; replay resets the entire shift.
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
-        for k in range(8):
-            page.locator('#price').fill(str(10+k))
-            page.locator('.confirm').click()
-        assert page.locator('.shop').get_attribute('data-shift')=='failed'
-        assert page.locator('.confirm').is_disabled()
-        assert page.locator('.drawer strong').inner_text()=='$100.00'
-        page.locator('.talk-next').click()
-        page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'")
-        assert page.locator('.shop').get_attribute('data-shift')=='trading'
-        assert page.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 80 percent'
-        assert not errors, errors
-        browser.close()
-finally:
-    server.shutdown()
-print("PASS scene checks; screenshots are evidence for human review, not a visual approval.")
-+gen_money(known)
+                    assert page.locator('#item-base').inner_text()=='$'+gen_money(known)
                     assert page.locator('#price').input_value()==''
                     assert page.locator('.condition').inner_text().startswith(item['condition'])
                     if j==0:
@@ -1303,6 +1051,22 @@ print("PASS scene checks; screenshots are evidence for human review, not a visua
         touch.locator('.talk-next').tap()
         touch.wait_for_function("document.querySelector('.shop').dataset.shift==='failed'")
         assert touch.locator('[data-rent-status=failed]').is_visible()
+        # Generated day settings and the real till are reachable by touch.
+        touch.locator('[data-shift-menu]').tap()
+        touch.locator('.shift-page-turn').tap()
+        touch.locator('[data-economy-menu]').tap()
+        touch.locator('[data-generated-menu]').tap()
+        first=generated_cases[0]['day']
+        touch.locator('[data-day-seed]').tap()
+        touch.locator('[data-day-seed]').fill(str(first['seed']))
+        touch.locator('[data-maths-level]').select_option(first['maths'])
+        touch.locator('[data-cash-level]').select_option(first['cashLevel'])
+        touch.locator('[data-start-generated]').tap()
+        touch.wait_for_function("document.querySelector('.shop').dataset.trainingShift==='generated' && !document.querySelector('.confirm').disabled")
+        touch.locator('#price').fill(gen_money(generated_answer(first['visits'][0])))
+        touch.locator('.confirm').tap()
+        assert touch.locator('.shop').get_attribute('data-shift')=='settled'
+        print("PASS generated day selection and settlement by touch")
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         # Trust failure ends play; replay resets the entire shift.
         page.goto(f"http://127.0.0.1:{server.server_port}/")
