@@ -446,3 +446,12 @@
 .object-head .day-error{display:block;font:700 15px/1.12 system-ui,sans-serif;overflow-wrap:anywhere}
 .object-head [data-day-title][hidden],.object-head .day-error[hidden]{display:none}
 @media(max-height:650px) and (orientation:landscape){.object-head .day-error{font-size:13px}}
+/* Generated orders can carry two long condition labels. At short heights keep
+   the magnified object as a small cue and give the actual maths clues room. */
+@media(max-height:440px) and (orientation:landscape){
+  .shop[data-training-shift=generated] [data-kind=inspect] .inspection-detail{grid-template-columns:minmax(0,25%) minmax(0,1fr);gap:4px;align-items:center}
+  .shop[data-training-shift=generated] [data-kind=inspect] .magnifier{max-width:65px;border-width:4px;margin-bottom:5px;padding:2px}
+  .shop[data-training-shift=generated] [data-kind=inspect] .inspection-label{gap:2px;padding:3px;font-size:14px;line-height:1.1}
+  .shop[data-training-shift=generated] [data-kind=inspect] .inspection-label p{font-size:13px;line-height:1.1}
+  .shop[data-training-shift=generated] [data-kind=inspect] .detail-fact{gap:1px;line-height:1.1}
+}
