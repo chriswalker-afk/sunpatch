@@ -1083,6 +1083,8 @@ try:
             community_shot('replay')
             print(f"PASS community corrected and trust-failure generated journeys {width}x{height}")
 
+        from storefront_check import run_storefront
+        run_storefront(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT)
         from campaign_check import run_campaign
         run_campaign(browser,f"http://127.0.0.1:{server.server_port}/shop.html",SIZES,OUT,generated_answer,gen_money,assert_expanded_layout)
 
