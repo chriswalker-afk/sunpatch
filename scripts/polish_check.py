@@ -26,6 +26,8 @@ LABELS='.stock-tag,.plant-tag,.day-tag,.robot-plate,.till-brand,.brand small,.le
 MIN_FONT="""(groups)=>{const r={};for(const [g,sel] of Object.entries(groups)){let min=99,txt='';for(const n of document.querySelectorAll(sel)){const rc=n.getBoundingClientRect(),cs=getComputedStyle(n);
  if(!rc.width||!rc.height||cs.visibility==='hidden'||!(n.innerText||n.value||'').trim())continue;const f=parseFloat(cs.fontSize);if(f<min){min=f;txt=(n.innerText||n.value).trim().slice(0,20);}}if(min<99)r[g]=[min,txt];}return r}"""
 TASK_GEOMETRY="""()=>Object.fromEntries(['.calculator','.register','.keys','.calc-screen','#price','.confirm','.talk-next','.item-ticket','[data-preview=trust]','[data-preview=sprig]'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [s,[r.x,r.y,r.width,r.height].map(n=>Math.round(n))];}))"""
+SELECT_FIT="""()=>[...document.querySelectorAll('select')].filter(s=>s.getBoundingClientRect().width).filter(s=>{const cs=getComputedStyle(s),c=document.createElement('canvas').getContext('2d');c.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+ const need=Math.max(...[...s.options].map(o=>c.measureText(o.text).width))+parseFloat(cs.paddingLeft)+(cs.appearance==='none'?parseFloat(cs.paddingRight):22);return need>s.clientWidth+.5}).map(s=>s.outerHTML.slice(0,60))"""
 TIP_OVERLAP="""()=>{const tips=[...document.querySelectorAll('.prop-tip')].filter(t=>getComputedStyle(t).visibility==='visible'&&+getComputedStyle(t).opacity>0);
  const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
  return tips.flatMap(t=>{const r=t.getBoundingClientRect(),own=t.closest('.prop');return [...document.querySelectorAll('.prop')].filter(p=>p!==own&&hit(r,p.getBoundingClientRect())).map(p=>own.dataset.preview+' tip covers '+p.dataset.preview);});}"""
@@ -135,6 +137,7 @@ def run_polish(browser,url,sizes,out,answer,money):
             assert p.locator('#object-workbench').evaluate("(n)=>[n,...n.querySelectorAll('*:not(.sr-only)')].every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"),(w,h,name,'slip overflow')
             small=p.locator('.campaign-slip p,.campaign-slip small,.campaign-slip button,.generated-slip label,.generated-slip button,.generated-slip select,.generated-slip input').evaluate_all("(ns,t)=>ns.filter(n=>n.getBoundingClientRect().width&&getComputedStyle(n).visibility!=='hidden').filter(n=>parseFloat(getComputedStyle(n).fontSize)<t-.01||(['BUTTON','SELECT','INPUT'].includes(n.tagName)&&n.getBoundingClientRect().height<44)).map(n=>n.tagName+':'+(n.innerText||n.value).slice(0,16))",threshold)
             assert not small,(w,h,name,small)
+            assert p.evaluate(SELECT_FIT)==[],(w,h,name,'select value clipped',p.evaluate(SELECT_FIT))
             measure();axe('slip-'+name);shot('slip-'+name)
         p.locator('[data-preview=rent]').click();slip('status-open')
         p.locator('[data-campaign-menu]').click();slip('menu')
@@ -250,6 +253,8 @@ def run_audit_sizes(browser,url,out):
             p.locator(f'[data-preview={o}]').click()
             if not p.locator('#object-workbench').evaluate("(n)=>[n,...n.querySelectorAll('*:not(.sr-only)')].every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"):overflow.append(o)
             p.locator('.object-close').click()
+        p.goto(shop+'?entry=generated');p.locator('[data-start-generated]').wait_for()
+        if p.evaluate(SELECT_FIT):overflow.append('generated-select')
         row['panel overflow']=overflow
         p.goto(home);p.locator('#continue').wait_for();row['storefront scroll']=not p.evaluate('document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight')
         p.screenshot(path=str(out/f'{w}x{h}-polish-audit-storefront.png'),animations='disabled')
