@@ -42,6 +42,9 @@ def run_storefront(browser,url,sizes,out):
         assert saved()==raw;shot('resumed')
         click('[data-preview=sign]');p.locator('[data-storefront]').wait_for();shot('return-sign')
         click('[data-storefront]');p.locator('#continue').wait_for();assert saved()==raw;shot('returned')
+        p.go_back();p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'");assert saved()==raw
+        back();click('#new');click('[data-start-generated]');click('[data-campaign-cancel]');assert saved()==raw
+        back()
         for page in (0,1,2):
             count=6 if page<2 else 4
             for i in range(count):

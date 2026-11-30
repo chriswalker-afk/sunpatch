@@ -508,3 +508,6 @@
   .campaign-history .account-line b{font-size:13px}
   .campaign-history small{letter-spacing:0;font-size:10px;line-height:1.05}
 }
+
+/* PR15 sign: keep the exit action beside the sign on compact landscapes. */
+@media(max-height:440px) and (orientation:landscape){.sign-detail{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:0;align-items:center}.sign-detail .open-sign{font-size:19px;padding:4px 8px}.sign-detail p{grid-column:1/-1;grid-row:2;font-size:13px;line-height:1.15}.sign-detail [data-storefront]{grid-column:2;grid-row:1;width:100%;min-height:44px;font-size:12px}}

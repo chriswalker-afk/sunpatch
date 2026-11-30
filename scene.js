@@ -305,7 +305,7 @@ function showCampaignStatus(){
   rentView='campaign-status';render();title.focus({preventScroll:true});
 }
 body.addEventListener('click', event => {
-  if(event.target.closest('[data-storefront]')){if(!customerController.canSwitch()||leasePending)return;if(campaign&&saveStatus!=='ok'&&!window.confirm('Leave without saving this campaign copy?'))return;releaseCampaignLease();location.assign('./index.html');return;}
+  if(event.target.closest('[data-storefront]')){if(!customerController.canSwitch()||leasePending)return;if(campaign&&saveStatus!=='ok'&&!window.confirm('Leave without saving this campaign copy?'))return;leavingForHome=true;releaseCampaignLease();location.assign('./index.html');return;}
   if(active==='rent'){
     const action=event.target.closest('button');
     if(action?.hasAttribute('data-campaign-menu')){rentView='campaign-menu';render();title.focus({preventScroll:true});return;}
@@ -573,4 +573,7 @@ if(entry!=='practice'){
  }else chooseShift(entry);
  };launch();
 }
-window.addEventListener('beforeunload',event=>{if(campaign&&saveStatus!=='ok'){event.preventDefault();event.returnValue='';}});
+let leavingForHome=false;
+window.addEventListener('pagehide',()=>releaseCampaignLease());
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+window.addEventListener('beforeunload',event=>{if(!leavingForHome&&campaign&&saveStatus!=='ok'){event.preventDefault();event.returnValue='';}});

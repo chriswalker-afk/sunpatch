@@ -41,6 +41,15 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')")
             phase(expected_phase)
             if expected_phase=='trading':ready()
+        def home_resume(expected_phase='trading'):
+            raw=saved()
+            p.goto(url.replace('shop.html','index.html'))
+            assert saved()==raw
+            p.locator('#continue').click()
+            p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
+            phase(expected_phase)
+            if expected_phase=='trading':ready()
+            assert saved()==raw
         def shot(name):
             p.screenshot(path=str(out/f"{width}x{height}-campaign-{name}.png"),animations="disabled")
             assert p.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
@@ -65,11 +74,12 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             once=saved();assert once!=before
             submit(n+1);assert saved()==once
             p.reload();ready();resume();assert saved()==once
+            home_resume();assert saved()==once
             assert p.locator('.plant-tag').inner_text()=='Trust 70%'
             assert p.locator('#price').input_value()==money(n+1);shot('mistake-reload')
             submit(n);phase('settled');settled=saved()
             assert replay()['shift']['trust']==72
-            p.reload();ready();resume('settled')
+            p.reload();ready();resume('settled');home_resume('settled')
             assert saved()==settled and p.locator('.confirm').is_disabled()
             assert p.locator('#price').input_value()==money(n);shot('settled-reload')
             p.locator('.talk-next').click();ready()
@@ -83,7 +93,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             assert closed['trust']==86
             assert p.locator('[data-campaign-result]').inner_text()=='Rent paid · day survived'
             shot('close')
-            closed_save=saved();p.reload();ready();resume('complete');assert saved()==closed_save
+            closed_save=saved();p.reload();ready();resume('complete');home_resume('complete');assert saved()==closed_save
             p.locator('.talk-next').click();shot('close-reload')
             assert p.locator('[data-campaign-next]').is_visible()
             p.locator('[data-campaign-next]').click();ready()
@@ -107,7 +117,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             p.locator('[data-preview=rent]').click()
             p.locator('[data-shift-id="1"]').click();ready()
             submit(250);assert saved()==unchanged
-            p.reload();ready();resume();assert saved()==unchanged
+            p.reload();ready();resume();home_resume();assert saved()==unchanged
             assert p.locator('.day-tag').inner_text()=='Day 2'
             # A second tab cannot overwrite the active slot, even with valid data.
             other=context.new_page()
@@ -128,7 +138,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             for i in range(1,(trust+9)//10+1):submit(n+i)
             phase('failed');c=replay();assert c['shift']['failureReason']=='trust'
             assert c['shift']['rentPaidCents']==0
-            failure_save=saved();p.reload();ready();resume('failed');assert saved()==failure_save
+            failure_save=saved();p.reload();ready();resume('failed');home_resume('failed');assert saved()==failure_save
             p.locator('.talk-next').click()
             assert 'Trust lost' in p.locator('[data-campaign-result]').inner_text()
             assert not p.locator('[data-campaign-next]').count();shot('failure')
