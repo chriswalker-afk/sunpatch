@@ -441,3 +441,8 @@
   .shop[data-training-shift=generated] .drawer>span{font-size:11px}
   .shop[data-training-shift=generated] .drawer strong{font-size:14px}
 }
+/* Use the existing heading bay for validation, never an overflow row. */
+.object-head h2:has([data-day-error]){min-width:0;flex:1}
+.object-head .day-error{display:block;font:700 15px/1.12 system-ui,sans-serif;overflow-wrap:anywhere}
+.object-head [data-day-title][hidden],.object-head .day-error[hidden]{display:none}
+@media(max-height:650px) and (orientation:landscape){.object-head .day-error{font-size:13px}}
