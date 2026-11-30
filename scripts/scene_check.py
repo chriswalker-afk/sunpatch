@@ -1087,6 +1087,8 @@ try:
         run_storefront(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT)
         from campaign_check import run_campaign
         run_campaign(browser,f"http://127.0.0.1:{server.server_port}/shop.html",SIZES,OUT,generated_answer,gen_money,assert_expanded_layout)
+        from progress_check import run_progress
+        run_progress(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money)
 
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.

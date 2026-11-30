@@ -14,6 +14,8 @@ import {SHIFTS,rulesForShift,effectiveSkill} from './training-shifts.js';
 import {mountCustomers} from './customers.js';
 import {documentView} from './visit-pricing.js';
 import {VISITS,dollars} from './visits.js';
+import {localProgressStore,PROGRESS_KEY,awardShift,awardCampaign,starsFor,starText,starLabel,keepsake} from './progress.js';
+import {applyKeepsakes,sprigHref,flagNewKeepsake} from './keepsakes.js';
 // PR03: one non-modal object at a time; customer visits drive the inspection details.
 const shop = document.querySelector('.shop');
 const wall = document.querySelector('.backwall');
@@ -36,6 +38,10 @@ const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm')
 const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
 const store=localCampaignStore(()=>window.localStorage);
+// PR16: rewards live in a separate record; the campaign slot is never touched here.
+const progressStore=localProgressStore(()=>window.localStorage);
+let progress=progressStore.read(), keepsakeNews=[], keepsakeNoteOpen=false;
+applyKeepsakes(document.documentElement,progress.record);
 let slot=store.read(), campaign=null, parked=slot.campaign||null, saveStatus=slot.status, campaignMessage='';
 let historyIndex=0, archiveIndex=0, leaseRelease=null, lease=false, leasePending=false, leaseUnavailable=false;
 const saveLabels={ok:'Saved on this device',empty:'No saved campaign',invalid:'Save unreadable',unavailable:'Storage unavailable',unsaved:'Not saved',conflict:'Save in use or changed'};
@@ -72,6 +78,7 @@ window.addEventListener('storage',e=>{
   else{slot=store.read();parked=slot.campaign||null;saveStatus=slot.status;if(active==='rent')render();}
 });
 
+window.addEventListener('storage',e=>{if(e.key!==PROGRESS_KEY&&e.key!==null)return;progress=progressStore.read();applyKeepsakes(document.documentElement,progress.record);syncCoach();});
 const chosen=()=>activeShift(shift);
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let daySettings={seed:freshSeed(),maths:'mixed',cashLevel:'standard'};
@@ -112,7 +119,7 @@ function campaignPanel(){
     const note=campaignMessage||(closed?'Next day sends tax '+dollars(e.taxCents):failed?'No automatic replay.':'Available '+dollars(e.availableCents));
     return slip('Campaign · Day '+campaign.day,'<p class="campaign-status-line" data-campaign-result>'+headline+'</p><p data-campaign-note>'+note+'</p>'+actions(
       closed?campaignButton('data-campaign-next','Next day'):campaignButton('data-campaign-rent','Rent notice'),
-      campaignButton('data-campaign-leave','Leave to shifts'),campaignButton('data-campaign-menu','Campaign choices'))+'<small role="status" data-save-status>'+status+'</small>');
+      campaignButton('data-campaign-leave','Leave to shifts'),campaignButton('data-campaign-menu','Campaign choices'))+'<small role="status" data-save-status>'+status+'</small>'+(keepsakeNews.length&&closed?keepsakeNote('small'):''));
   }
   const resume=campaign||parked;
   return slip('Campaign shop','<p data-save-status role="status">'+status+(resume?' · Day '+resume.day:'')+'</p>'+actions(
@@ -166,7 +173,7 @@ function describe(id) {
       const records=shift.records;
       const record=records[receiptPage], training=chosen().training;
       const journal=record?'<small>'+(record.direction==='record'?'RECORD ':'RECEIPT ')+(receiptPage+1)+'/'+records.length+'</small><strong>'+record.item+'</strong><b class="ledger-delta">'+(training?dollars(record.amountCents):signedMoney(record.cashDelta))+'</b><div class="ledger-pages"><button type="button" class="ledger-key" data-receipt="-1" aria-label="Previous receipt" '+(receiptPage===0?'disabled':'')+'>‹</button><button type="button" class="ledger-key" data-receipt="1" aria-label="Next receipt" '+(receiptPage===records.length-1?'disabled':'')+'>›</button></div>':'<small>TRANSACTIONS</small><p>No entries yet.</p><span class="ledger-rule"></span>';
-      return {kind:'ledger',title:'Shop ledger',html:'<div class="ledger-spread"><div class="ledger-page"><small>'+(training?'SHIFT '+chosen().id:'PRACTICE')+'</small><strong>'+(training?'First try':'Cash')+'</strong><b>'+(training?shift.firstAttemptCorrect+'/'+records.length:dollars(shift.cashCents))+'</b><span class="ledger-rule"></span><strong>'+(chosen().skill>=8?'Visits':'Trades')+'</strong><b>'+records.length+'/'+chosen().visits.length+'</b></div><div class="ledger-page journal">'+journal+'</div></div>'};
+      return {kind:'ledger',title:'Shop ledger',html:'<div class="ledger-spread"><div class="ledger-page"><small>'+(training?'SHIFT '+chosen().id:'PRACTICE')+'</small><strong>'+(training?'First try':'Cash')+'</strong><b>'+(training?shift.firstAttemptCorrect+'/'+records.length:dollars(shift.cashCents))+'</b><span class="ledger-rule"></span><strong>'+(chosen().skill>=8?'Visits':'Trades')+'</strong><b>'+records.length+'/'+chosen().visits.length+'</b>'+(training&&shift.phase==='complete'?ledgerStars():'')+'</div><div class="ledger-page journal"'+(training&&keepsakeNoteOpen?' data-keepsake-open':'')+'>'+(training&&keepsakeNoteOpen?journal.replace('<div class="ledger-pages">',keepsakeNote('p')+'<div class="ledger-pages">'):journal)+'</div></div>'};
     }
     case 'item': {
       const i=currentVisit.item,doc=documentView(currentVisit);
@@ -190,7 +197,7 @@ function describe(id) {
       const action=v.action?'<button type="button" class="coach-button" data-coach-action="'+v.action+'">'+v.label+'</button>':'';
       const pause=tutorial.enabled&&shift.phase==='trading'?'<button type="button" class="coach-pause" data-coach-action="pause" aria-label="Pause guided tutorial" title="Pause guidance">Ⅱ</button>':'';
       const mental=tutorial.step==='calculator'?'<button type="button" class="coach-mental" data-coach-action="mental">I worked it out</button>':'';
-      return {kind:'coach',title:'Sprig',html:'<div class="coach-note"><div class="coach-message">'+art('sprig-point-right')+'<div><small>'+v.level+'</small><p>'+v.line+'</p></div></div>'+(v.formula?'<p class="coach-formula">'+v.formula+'</p>':'')+'<div class="coach-actions">'+action+mental+pause+'</div></div>'};
+      return {kind:'coach',title:'Sprig',html:'<div class="coach-note"><div class="coach-message"><svg class="art detail-art" aria-hidden="true" focusable="false"><use href="'+sprigHref(progress.record,'sprig-point-right')+'"/></svg>'+'<div><small>'+v.level+'</small><p>'+v.line+'</p></div></div>'+(v.formula?'<p class="coach-formula">'+v.formula+'</p>':'')+'<div class="coach-actions">'+action+mental+pause+'</div></div>'};
     }
     case 'trust': {
       const c=communitySummary(shift);
@@ -382,7 +389,7 @@ body.addEventListener('click', event => {
   const coach=event.target.closest('[data-coach-action]');
   if(coach&&active==='sprig'){coachAction(coach.dataset.coachAction);return;}
   const ledgerKey=event.target.closest('[data-receipt]');
-  if(ledgerKey&&active==='ledger'&&!ledgerKey.disabled){receiptPage+=Number(ledgerKey.dataset.receipt);render();const key=body.querySelector('[data-receipt="'+ledgerKey.dataset.receipt+'"]');(key.disabled?body.querySelector('[data-receipt]:not(:disabled)')||title:key).focus({preventScroll:true});}
+  if(ledgerKey&&active==='ledger'&&!ledgerKey.disabled){keepsakeNoteOpen=false;receiptPage+=Number(ledgerKey.dataset.receipt);render();const key=body.querySelector('[data-receipt="'+ledgerKey.dataset.receipt+'"]');(key.disabled?body.querySelector('[data-receipt]:not(:disabled)')||title:key).focus({preventScroll:true});}
   const tab = event.target.closest('[data-guide-page]');
   if (tab && active==='policy') {
     guidePage = tab.dataset.guidePage;
@@ -426,9 +433,12 @@ function syncCoach(){
   tag.hidden=!v.target;
   tag.textContent=v.tag;
   robot.setAttribute('aria-label','Sprig, helper robot'+(v.target?', '+v.tag:''));
-  robot.querySelector('.art use').setAttribute('href','assets/objects.svg#'+(v.target==='policy'?'sprig-point-up':v.target&&v.target!=='sprig'?'sprig-point-right':'sprig'));
+  robot.querySelector('.art use').setAttribute('href',sprigHref(progress.record,v.target==='policy'?'sprig-point-up':v.target&&v.target!=='sprig'?'sprig-point-right':'sprig'));
   const live=shop.querySelector('#coach-live');
-  const msg=v.target?'Sprig: '+v.line:'';
+  let msg=v.target?'Sprig: '+v.line:'';
+  // PR16 unlock beat: one short Sprig line, never a modal or focus change.
+  if(keepsakeNews.length&&isClosed()&&!v.target){tag.hidden=false;tag.textContent='New keepsake!';shop.dataset.keepsakeNews='true';msg='Sprig: '+keepsakeLine();}
+  else delete shop.dataset.keepsakeNews;
   if(live.textContent!==msg)live.textContent=msg;
 }
 function coachAction(action){
@@ -445,11 +455,24 @@ function coachAction(action){
 function chooseShift(id,options={}){
   if(!customerController?.canSwitch())return;
   if(campaign){parked=campaign;campaign=null;releaseCampaignLease();}
-  shift=createShift(id,options);const next=activeShift(shift);
+  shift=createShift(id,options);const next=activeShift(shift);keepsakeNews=[];
   tutorial=createTutorial();working=null;receiptPage=0;ready=false;
   closeObject({restore:false});
   customerController.switchVisits(next.visits);
   byId.get('rent').focus({preventScroll:true});
+}
+function keepsakeLine(){return 'New keepsake: '+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'. Equip it in the album.';}
+function keepsakeNote(tag){return '<'+tag+' class="keepsake-note" data-keepsake-note><span class="keepsake-full">New keepsake: <b>'+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'</b><span class="keepsake-hint">. Equip it in the album.</span></span><span class="keepsake-short" aria-hidden="true">New keepsake'+(keepsakeNews.length>1?'s':'')+'!</span></'+tag+'>';}
+function ledgerStars(){const n=starsFor({phase:shift.phase,completed:shift.completedVisits,firstAttemptCorrect:shift.firstAttemptCorrect,visits:chosen().visits.length});return '<span class="ledger-stars" data-stars="'+n+'" aria-label="'+starLabel(n)+'">'+starText(n)+'</span>';}
+// Award once at a closed boundary from authoritative state; failures award nothing.
+function awardProgress(){
+  let result=null;
+  if(!campaign&&chosen().training&&shift.phase==='complete')result=progressStore.update(r=>awardShift(r,{shiftId:chosen().id,phase:shift.phase,completed:shift.completedVisits,firstAttemptCorrect:shift.firstAttemptCorrect,visits:chosen().visits.length}).record);
+  else if(campaign&&shift.phase==='complete')result=progressStore.update(r=>awardCampaign(r,{phase:shift.phase,saved:saveStatus,daysSurvived:campaignSummary(campaign).daysSurvived,trust:shift.trust}).record);
+  if(!result)return;
+  progress=result;keepsakeNews=result.newUnlocks||[];keepsakeNoteOpen=keepsakeNews.length>0;
+  shop.dataset.progressSave=result.status;
+  if(keepsakeNews.length)flagNewKeepsake();
 }
 function isClosed(){return shift.phase==='complete'||shift.phase==='failed';}
 function trustLabel(){const band=trustBand(shift.trust);return band[0].toUpperCase()+band.slice(1);}
@@ -557,7 +580,7 @@ price.addEventListener('input',()=>{
 customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig'||active==='policy'||active?.startsWith('stock-'))render();sync();},
   onReady(value){ready=value;sync();},
-  onNext(visit){if(campaign){const next=campaignAdvance(campaign,visit.id);if(next!==campaign){campaign=next;saveCampaign();}shift=campaign.shift;}else shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(campaign&&isClosed()){showCampaignStatus();}else if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(!campaign&&shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
+  onNext(visit){if(campaign){const next=campaignAdvance(campaign,visit.id);if(next!==campaign){campaign=next;saveCampaign();}shift=campaign.shift;}else shift=advanceShift(shift,visit.id);if(isClosed()){awardProgress();guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?(shift.failureReason==='trust'?'TRUST LOST':'RENT UNPAID'):chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(campaign&&isClosed()){showCampaignStatus();}else if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(!campaign&&shift.phase==='failed'&&shift.failureReason==='rent'){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
   onClosed(){if(campaign){showCampaignStatus();return true;}return false;},
   onReplay(){shift=createShift(shift.shiftId,{definition:shift.generatedDay});working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
