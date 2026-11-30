@@ -491,3 +491,5 @@
   .campaign-history{gap:1px}.campaign-history small{font-size:10px;line-height:1.05}
   .campaign-accounts{gap:0 3px}.campaign-accounts .account-line{font-size:10px}
 }
+
+@media(max-height:650px) and (orientation:landscape){.rent-bill [data-campaign-status]{grid-area:menu;font-size:12px}}

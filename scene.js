@@ -35,7 +35,7 @@ const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,
 let customerController;
 const store=localCampaignStore(()=>window.localStorage);
 let slot=store.read(), campaign=null, parked=slot.campaign||null, saveStatus=slot.status, campaignMessage='';
-let historyIndex=0, archiveIndex=0, leaseRelease=null, lease=false, leasePending=false;
+let historyIndex=0, archiveIndex=0, leaseRelease=null, lease=false, leasePending=false, leaseUnavailable=false;
 const saveLabels={ok:'Saved on this device',empty:'No saved campaign',invalid:'Save unreadable',unavailable:'Storage unavailable',unsaved:'Not saved',conflict:'Save in use or changed'};
 function saveLabel(){return saveLabels[saveStatus]||'Not saved';}
 // Keep an exclusive Web Lock while this tab plays the slot. The store also
@@ -43,7 +43,7 @@ function saveLabel(){return saveLabels[saveStatus]||'Not saved';}
 async function acquireCampaignLease(){
   if(lease)return true;
   if(leasePending)return false;
-  if(!navigator.locks?.request){lease=true;return true;}
+  if(!navigator.locks?.request){leaseUnavailable=true;return false;}
   leasePending=true;
   return new Promise(resolve=>{
     navigator.locks.request(SAVE_KEY,{mode:'exclusive',ifAvailable:true},lock=>{
@@ -59,7 +59,7 @@ function releaseCampaignLease(){
 }
 function saveCampaign({reset=false}={}){
   parked=campaign;
-  if(!lease){saveStatus='conflict';return;}
+  if(!lease){saveStatus=leaseUnavailable?'unavailable':'conflict';return;}
   const next=store.write(campaign,slot,{reset});
   saveStatus=next.status;
   if(next.status==='ok')slot=next;
@@ -280,7 +280,7 @@ async function enterCampaign(c,{start=false}={}){
   const locked=await acquireCampaignLease();
   if(active!=='rent'||rentView!==view||!customerController.canSwitch()){if(!campaign)releaseCampaignLease();return;}
   campaign=c;parked=c;campaignMessage='';
-  if(!locked)saveStatus='conflict';
+  if(!locked)saveStatus=leaseUnavailable?'unavailable':'conflict';
   if(start)saveCampaign({reset:true});
   else if(locked&&slot.token!==undefined){
     // Reloading into the scene does not create a revision.
@@ -294,7 +294,7 @@ async function enterCampaign(c,{start=false}={}){
   const reaction=settled?{kind:'correct',face:v.customer.id,line:customerReaction(v.customer.id,v.item.direction,'correct',{corrected:shift.currentMistakes>0})}:incorrect?{kind:trustFailed?'failed':'incorrect',face:v.customer.id+'-concerned',line:customerReaction(v.customer.id,v.item.direction,'incorrect',{errorDirection:direction,failed:trustFailed})}:null;
   customerController.switchVisits(chosen().visits,{index:shift.index,phase:shift.phase,reaction,trustFailed});
   if(settled){price.value=dollars(shift.records.at(-1).amountCents).slice(1);setReceipt('paid',v.item.direction==='record'?'RECORDED':v.item.direction==='buy'?'PAID':v.item.direction==='return'?'REFUNDED':'RECEIVED');}
-  else if(incorrect){working=solveProblem(problemForVisit(v));price.value=dollars(shift.lastWrongCents).slice(1);price.setAttribute('aria-invalid','true');setReceipt('wrong',trustFailed?'Trust lost. Campaign ended.':'Check the price.');}
+  else if(incorrect){working=solveProblem(problemForVisit(v));price.value=dollars(shift.lastWrongCents).slice(1);price.setAttribute('aria-invalid','true');setReceipt('wrong',trustFailed?'Campaign ended.':'Check the price.');}
   else if(isClosed())setReceipt(failed?'wrong':'paid',failed?'RENT UNPAID':'RENT PAID');
   sync();byId.get('rent').focus({preventScroll:true});
 }
@@ -331,7 +331,7 @@ body.addEventListener('click', event => {
     if(action?.hasAttribute('data-campaign-leave')){chooseShift('practice');return;}
     if(action?.hasAttribute('data-campaign-next')&&campaign&&customerController.canSwitch()){
       const result=campaignRollover(campaign);
-      if(result.status!=='ok'){campaignMessage=result.reason==='save-limit'?'Campaign limit reached. Leave or start new.':'No viable next day. Saved close kept.';render();title.focus({preventScroll:true});return;}
+      if(result.status!=='ok'){campaignMessage=result.reason==='save-limit'?'Campaign limit reached. Leave or start new.':'No viable next day. Closed day kept.';render();title.focus({preventScroll:true});return;}
       campaign=result.campaign;shift=campaign.shift;saveCampaign();campaignMessage='';
       tutorial=createTutorial();working=null;receiptPage=0;ready=false;
       closeObject({restore:false});sync();customerController.switchVisits(chosen().visits);byId.get('rent').focus({preventScroll:true});return;
@@ -517,7 +517,7 @@ function submit(){
     working=result.solution;
     const failed=shift.phase==='failed';
     guideEvent({type:failed?'failed':'mistake'});
-    setReceipt('wrong',failed?(campaign?'Trust lost. Campaign ended.':'Trust lost. Replay.'):'Check the price.');
+    setReceipt('wrong',failed?(campaign?'Campaign ended.':'Trust lost. Replay.'):'Check the price.');
     const line=customerReaction(currentVisit.customer.id,currentVisit.item.direction,'incorrect',{errorDirection:result.direction,failed});
     customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line});
     openObject('sprig',{focus:false,toggle:false});

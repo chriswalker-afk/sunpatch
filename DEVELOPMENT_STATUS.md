@@ -47,6 +47,10 @@ PR11 happy-path closing totals: cash $153.50, available $144.50, tax $9.00, inve
 
 PR #15 merged at `13e6c28ade86e37e7416bbef7803502a51cb7c63`. [Final checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/15#issuecomment-7266493766), [production run 46336957440](https://github.com/chriswalker-afk/sunpatch/actions/runs/46336957440): all 72 unit tests, 256 generated days, 60 training journeys, 10 economy journeys, 15 generated browser journeys, all five actual graphical layouts and exact HTTPS 18-file deployment verified. See [PR12 brief](docs/PR12.md).
 
-## Active gameplay milestone: PR13 — Community happiness and trust
+## Accepted gameplay and production — PR13 — Community happiness and trust
 
-Implementation candidate on `pr13-community-trust`, acceptance pending. [PR13 brief](docs/PR13.md); latest PR checkpoint is authoritative for exact head/run/evidence. Preserve every inherited gate and inspect actual five-resolution captures before merge. No campaign persistence or supplier refusal in PR13. Next milestone after acceptance: PR14 — Campaign.
+PR #16 merged at 5dfcb90e47200219296a73621897bbcf5c3c86a2. Exact main run [46340285643](https://github.com/chriswalker-afk/sunpatch/actions/runs/46340285643) passed all seven QA jobs and deployed public HTTPS with 19/19 checksums. [Production acceptance checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/16#issuecomment-7267095697). See [PR13 brief](docs/PR13.md).
+
+## Active gameplay milestone: PR14 — Campaign progression and local saves
+
+Candidate on `pr14-campaign-saves`, [GitHub PR #17](https://github.com/chriswalker-afk/sunpatch/pull/17). See [PR14 brief](docs/PR14.md) and the latest persistent PR checkpoint for exact head, run, results and blockers. Preserve all inherited gates and inspect actual captures across all five sizes before merging. PR15 home screen is deferred.

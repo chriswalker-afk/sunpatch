@@ -35,7 +35,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     const face=outcome?.face||b.face;
     portrait.querySelector('use').setAttribute('href',href(face));
     const campaign=!!shop.dataset.campaignDay;
-    line.textContent=finished&&campaign?(closingFailed?'Campaign ended. Ring for choices.':'Day closed. Ring for next day.'):finished?(closingFailed?(shop.dataset.failure==='trust'?'Trust lost. Ring to replay.':'Rent unpaid. Ring to replay.'):v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
+    line.textContent=finished&&campaign?(closingFailed?'Campaign ended.':'Day closed. Next day?'):finished?(closingFailed?(shop.dataset.failure==='trust'?'Trust lost. Ring to replay.':'Rent unpaid. Ring to replay.'):v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
     stage.dataset.customer=v.customer.id;
     stage.dataset.beat=String(beat);
     stage.dataset.expression=face;

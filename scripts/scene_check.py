@@ -1083,6 +1083,9 @@ try:
             community_shot('replay')
             print(f"PASS community corrected and trust-failure generated journeys {width}x{height}")
 
+        from campaign_check import run_campaign
+        run_campaign(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money,assert_expanded_layout)
+
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
