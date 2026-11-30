@@ -50,7 +50,10 @@ test('blocked funds, stock and receipts do not penalise even on a wrong entered 
  while(activeShift(s).visits[s.index].item.direction!=='return'){
    v=activeShift(s).visits[s.index];s=advanceShift(submitPrice(s,v.id,money(answer(v))).state,v.id);
  }
- v=activeShift(s).visits[s.index];const noReceipt=freeze({...s,sales:[]});
+ // Keep the economy internally valid; only the requested receipt reference is invalid.
+ const definition=structuredClone(activeShift(s));
+ definition.visits[s.index].item.receiptId='not-an-existing-receipt';
+ v=definition.visits[s.index];const noReceipt=freeze({...s,generatedDay:definition});
  for(const raw of [money(answer(v)),money(answer(v)+1)]){const x=submitPrice(noReceipt,v.id,raw);assert.equal(x.status,'blocked');assert.equal(x.reason,'receipt');assert.strictEqual(x.state,noReceipt);}
 });
 test('all four customers and every direction have distinct appropriate low/high reactions without numeric answers',()=>{
