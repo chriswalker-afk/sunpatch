@@ -54,3 +54,5 @@ for kind in ("simple","invoice","successive"):
     names=["menu","first","guide","correction","return","ledger","replay"]
     if kind!="simple": names+=["record",kind]
     emit("generated-"+kind,["generated-"+kind+"-"+n for n in names],thumbw=610)
+
+emit("generated-seeds",["generated-long-seed","generated-invalid-seed"],thumbw=610,columns=2)
