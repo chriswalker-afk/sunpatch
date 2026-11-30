@@ -6,6 +6,7 @@ Gates: zero serious/critical axe violations, instructional text thresholds
 (16px at heights of 700px or more, 14px below: owner decision 5), 44px targets
 on new and reworked controls, no page scroll, and the carried polish notes."""
 import json
+from onboarding_setup import class_code,skip_tour,open_day
 from pathlib import Path
 from urllib.parse import urljoin
 ROOT=Path(__file__).resolve().parents[1]
@@ -39,9 +40,10 @@ def run_polish(browser,url,sizes,out,answer,money):
         threshold=16 if h>=700 else 14
         ctx=new_context(viewport={'width':w,'height':h},has_touch=w==844,reduced_motion='reduce')
         ctx.add_init_script(STUB)
+        skip_tour(ctx)
         p=ctx.new_page();errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
-        def ready(page=p):page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'&&!document.querySelector('.confirm').disabled")
+        def ready(page=p):open_day(page);page.wait_for_function("document.querySelector('.window').dataset.phase==='ready'&&!document.querySelector('.confirm').disabled")
         def phase(v,page=p):page.wait_for_function('(v)=>document.querySelector(".shop").dataset.shift===v',arg=v)
         def no_scroll(page=p):assert page.evaluate('document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight'),(w,h,'page scroll')
         def shot(name,page=p):no_scroll(page);page.screenshot(path=str(out/f'{w}x{h}-polish-{name}.png'),animations='disabled')
@@ -121,7 +123,7 @@ def run_polish(browser,url,sizes,out,answer,money):
         assert p.locator('[data-completion=practice] .tick').count()==0
         measure();axe('storefront-handbook-ticks');shot('handbook-ticks');p.keyboard.press('Escape')
         # --- Carried note 1: no hint covers a task label after reload or resume ---
-        p.goto(shop+'?entry=new');p.locator('[data-start-generated]').wait_for();p.locator('[data-day-seed]').fill('42')
+        p.goto(shop+'?entry=new');p.locator('[data-start-generated]').wait_for();class_code(p,42)
         p.locator('[data-start-generated]').click();p.locator('[data-campaign-confirm]').click()
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         p.goto(home);p.locator('#continue').click();p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'");ready()

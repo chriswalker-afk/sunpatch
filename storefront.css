@@ -111,3 +111,12 @@ p{margin:7px 0}.album-metrics{gap:4px;margin:6px 0}.album-metrics div{padding:4p
 .rotate .rotate-small{display:none}
 @media(orientation:landscape) and (max-width:843px),(orientation:landscape) and (max-height:389px){.storefront{display:none}.rotate{display:grid;place-content:center;height:100%;padding:24px;text-align:center}.rotate .rotate-small{display:block}.rotate .rotate-portrait{display:none}}
 @media(min-height:700px){.keepsake-grid .earn{font-size:1em}}
+/* PR18A: teacher class code (Settings) and shop-tour replay (How to play). */
+.class-code{border-top:2px solid #c8ad82;margin-top:10px;padding-top:8px;display:grid;gap:5px}
+.class-code label{font-weight:700}
+.class-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.class-row input{min-height:44px;min-width:0;font:inherit;padding:4px 8px;border:2px solid #8a6a40;border-radius:6px;background:#fffaf0}
+.class-row input[aria-invalid=true]{border-color:#924632}
+.class-code p{margin:0;font-size:.9em}.class-code p[data-state=error]{color:#8a3524;font-weight:700}
+.replay-tour{display:block;margin:6px 0 0 auto;padding:6px 14px}
+@media(max-height:450px){.radio-controls{padding:2px 0}.class-code{margin-top:4px;padding-top:4px;gap:2px;grid-template-columns:auto minmax(0,1fr);align-items:center}.class-code label{grid-column:1}.class-row{grid-column:2}.class-code p{grid-column:1/-1}}

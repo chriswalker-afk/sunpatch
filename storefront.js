@@ -5,6 +5,7 @@ import {shopURL,readMotion,writeMotion} from './navigation.js';
 import {localProgressStore,PROGRESS_KEY,KEEPSAKES,SLOT_NAMES,equip,starText,starLabel} from './progress.js';
 import {readSound,writeSound,createSoundPlayer,SOUND_KEY} from './sound.js';
 import {localCompletions,COMPLETIONS_KEY} from './completions.js';
+import {readClassCode,writeClassCode,clearClassCode,parseClassCode,resetTour} from './onboarding.js';
 import {applyKeepsakes,sprigHref,windowPlantHrefs,keepsakeArt,hasNewKeepsake,clearNewKeepsake} from './keepsakes.js';
 const $=id=>document.getElementById(id),storage=()=>window.localStorage,store=localCampaignStore(storage),progressStore=localProgressStore(storage),panel=$('panel'),body=$('panel-body');
 const sound=createSoundPlayer({storage}),completions=localCompletions(storage);
@@ -98,8 +99,18 @@ $('settings').onclick=()=>open('settings','Workshop radio',()=>{
     status.textContent=s.on?'Sound on · '+s.volume:'Radio is quiet.';soundButton.textContent='Sound: '+(s.on?'On':'Off');soundButton.setAttribute('aria-pressed',String(s.on));
     for(const k of volumes.children)k.setAttribute('aria-pressed',String(k.dataset.volume===s.volume));
     b.textContent='Reduce motion: '+(v==='reduced'?'On':'System');b.setAttribute('aria-pressed',String(v==='reduced'));syncSound();}
-  details.append(status,soundButton,volumes,b);draw();});
-$('guide').onclick=()=>open('guide','Sprig’s guide',()=>{const steps=[['objects.svg#apple','Inspect goods and their condition.'],['home-props.svg#handbook','Consult the price guide.'],['home-props.svg#calculator','Calculate the fair amount.'],['home-props.svg#till','Confirm at the till, then ring the bell.'],['objects.svg#potplant','Check the ledger, rent and community plant.']];const list=document.createElement('ol');list.className='guide-steps';for(const [art,label] of steps){const li=document.createElement('li');li.append(illustration('assets/'+art),document.createTextNode(label));list.append(li);}body.append(list);});
+  details.append(status,soundButton,volumes,b);draw();
+  // PR18A: teachers can share a class code so a class gets the same campaign and shop days.
+  const teacher=document.createElement('form');teacher.className='class-code';teacher.noValidate=true;
+  const label=document.createElement('label'),input=document.createElement('input'),save=button('Save code',()=>{}),clear=button('Clear',()=>{}),note=document.createElement('p');
+  label.textContent='Class code (teachers)';label.htmlFor='class-code';input.id='class-code';input.inputMode='numeric';input.maxLength=10;input.autocomplete='off';input.setAttribute('aria-describedby','class-code-note');
+  save.type='submit';save.dataset.classSave='';clear.type='button';clear.dataset.classClear='';note.id='class-code-note';note.setAttribute('role','status');note.setAttribute('aria-live','polite');
+  const show=(msg,bad=false)=>{const code=readClassCode(storage);note.textContent=msg||(code===null?'No code: every start is a fresh shop.':'Code '+code+': students get the same days.');note.dataset.state=bad?'error':'ok';if(bad)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');};
+  input.value=readClassCode(storage)??'';input.addEventListener('input',()=>show());
+  teacher.addEventListener('submit',e=>{e.preventDefault();if(parseClassCode(input.value)===null){show('Class code: 0–4294967295',true);input.focus();return;}if(writeClassCode(storage,input.value)){input.value=String(readClassCode(storage));show();}else show('Settings could not be saved.',true);});
+  clear.onclick=()=>{clearClassCode(storage);input.value='';show();input.focus();};
+  const row=document.createElement('div');row.className='class-row';row.append(input,save,clear);teacher.append(label,row,note);body.append(teacher);show();});
+$('guide').onclick=()=>open('guide','Sprig’s guide',()=>{const steps=[['objects.svg#apple','Inspect goods and their condition.'],['home-props.svg#handbook','Consult the price guide.'],['home-props.svg#calculator','Calculate the fair amount.'],['home-props.svg#till','Confirm at the till, then ring the bell.'],['objects.svg#potplant','Check the ledger, rent and community plant.']];const list=document.createElement('ol');list.className='guide-steps';for(const [art,label] of steps){const li=document.createElement('li');li.append(illustration('assets/'+art),document.createTextNode(label));list.append(li);}body.append(list);const replay=button('Replay shop tour',()=>{resetTour(storage);replay.textContent='Shop tour will play next campaign day';replay.disabled=true;});replay.dataset.replayTour='';replay.className='replay-tour';body.append(replay);});
 $('close').onclick=()=>panel.close();panel.addEventListener('close',()=>trigger?.focus());
 window.addEventListener('pageshow',()=>{refresh();refreshProgress();});
 function syncSound(){const s=readSound(storage);if(s.on)document.documentElement.dataset.sound=s.volume;else delete document.documentElement.dataset.sound;}

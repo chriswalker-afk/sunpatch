@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-","rewards-","polish-")) else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-","campaign-","storefront-","rewards-","polish-","onboarding-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -76,3 +76,4 @@ emit("polish-sound-ticks",["polish-"+n for n in ("radio-on","storefront-radio","
 emit("polish-slips",["polish-slip-"+n for n in ("status-open","menu","plan","confirm","status-closed")],thumbw=610)
 if size=="1366x768":
     emit("polish-a11y",["polish-"+n for n in ("text-spacing","text-spacing-guide","forced-colors","forced-colors-storefront")],thumbw=610)
+emit("onboarding-tour",["onboarding-"+n for n in ("plan","tour-01-sprig","tour-03-shelves","tour-07-drawer","tour-11-sign","tour-12-window","open-first-customer","day2-closed","class-code")],thumbw=610)

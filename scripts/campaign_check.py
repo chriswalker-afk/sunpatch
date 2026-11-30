@@ -2,14 +2,17 @@
 by scene_check. Only genuine UI actions mutate gameplay; read replayed state for
 invariants. The storage failure cases deliberately exercise browser storage."""
 KEY="sunpatch.campaign.v1"
+from onboarding_setup import class_code,skip_tour,open_day
 
 def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout):
     for width,height in sizes:
         errors=[]
         context=browser.new_context(viewport={"width":width,"height":height},reduced_motion="reduce",has_touch=width==844)
+        skip_tour(context)
         p=context.new_page()
         p.on("pageerror",lambda e:errors.append(str(e)))
         def ready():
+            open_day(p,tap=width==844)
             p.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
         def phase(value):
             p.wait_for_function("(v)=>document.querySelector('.shop').dataset.shift===v",arg=value)
@@ -31,7 +34,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             p.locator('[data-campaign-menu]').click()
         def settings():
             p.locator('[data-campaign-new]').click()
-            p.locator('[data-day-seed]').fill('42')
+            class_code(p,42)
             p.locator('[data-maths-level]').select_option('mixed')
             p.locator('[data-cash-level]').select_option('lean')
             p.locator('[data-start-generated]').press('Enter')

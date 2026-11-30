@@ -4,6 +4,7 @@ Stars and the first keepsakes are earned only through real play. Further unlock
 states come from a validated progress record written to storage before load
 (never by URL). Cosmetics must not move or restyle any task control."""
 from urllib.parse import urljoin
+from onboarding_setup import class_code,skip_tour,open_day
 PKEY='sunpatch.progress.v1'
 CKEY='sunpatch.campaign.v1'
 SHIFT1=['2.40','7.50','4.80','8.80','10.00','3.30']
@@ -21,6 +22,7 @@ FIXTURE="""async()=>{const m=await import('/progress.js');let r=m.emptyProgress(
 def run_progress(browser,url,sizes,out,answer,money):
     for w,h in sizes:
         ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=w==844,reduced_motion='reduce')
+        skip_tour(ctx)
         p=ctx.new_page()
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
@@ -43,6 +45,7 @@ def run_progress(browser,url,sizes,out,answer,money):
             if w==844:loc.tap()
             else:loc.click()
         def ready():
+            open_day(p,tap=w==844)
             p.wait_for_function("document.querySelector('.window').dataset.phase==='ready'&&!document.querySelector('.confirm').disabled")
         def phase(v):p.wait_for_function('(v)=>document.querySelector(".shop").dataset.shift===v',arg=v)
         def play(shift,answers,mistakes):
@@ -155,7 +158,7 @@ def run_progress(browser,url,sizes,out,answer,money):
         p.evaluate("async()=>{const m=await import('/progress.js');let r=m.emptyProgress();for(const id of ['1','2'])r=m.awardShift(r,{shiftId:id,phase:'complete',completed:6,visits:6,firstAttemptCorrect:6}).record;r=m.equip(r,'sign','sage-enamel');localStorage.setItem('sunpatch.progress.v1',m.encodeProgress(r));}")
         p.reload();p.locator('#continue').wait_for()
         kept=stored()
-        click('#new');p.locator('[data-day-seed]').fill('42')
+        click('#new');class_code(p,42)
         p.locator('[data-maths-level]').select_option('mixed');p.locator('[data-cash-level]').select_option('lean')
         click('[data-start-generated]');click('[data-campaign-confirm]')
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
