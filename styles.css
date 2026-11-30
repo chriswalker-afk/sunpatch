@@ -434,9 +434,9 @@
 @media(max-height:650px) and (orientation:landscape){
   .generated-slip{gap:4px;align-content:start}
   .seed-row,.day-levels,.day-actions{gap:4px}
-  .generated-slip label{font-size:11px;gap:1px}
-  .generated-slip input,.generated-slip select{min-height:32px;padding:2px 3px;font-size:12px}
-  .generated-slip .economy-paper-key{min-height:34px;font-size:12px}
+  .generated-slip label{font-size:11px;gap:3px;grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .generated-slip input,.generated-slip select{min-height:40px;padding:2px 3px;font-size:12px}
+  .generated-slip .economy-paper-key{min-height:40px;font-size:12px}
   .day-error{font-size:11px}
   .shop[data-training-shift=generated] .drawer>span{font-size:11px}
   .shop[data-training-shift=generated] .drawer strong{font-size:14px}
