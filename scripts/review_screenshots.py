@@ -13,7 +13,7 @@ w,h=map(int,size.split("x"))
 def emit(label, names, crop=None, thumbw=520, columns=3):
     images=[]
     for name in names:
-        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-")) else "advanced-"+name)+".png")
+        path=root / (size+"-"+(name if name.startswith(("inventory-","economy-","generated-","community-")) else "advanced-"+name)+".png")
         if not path.exists():
             print("QA_MISSING",label,name)
             continue
@@ -56,3 +56,7 @@ for kind in ("simple","invoice","successive"):
     emit("generated-"+kind,["generated-"+kind+"-"+n for n in names],thumbw=610)
 
 emit("generated-seeds",["generated-long-seed","generated-invalid-seed"],thumbw=610,columns=2)
+
+# PR13: actual community captures, no synthetic rendering.
+emit("community-plant",["community-"+n for n in ("healthy","reassured","closing-plant","thriving","struggling","critical")],thumbw=610)
+emit("community-journeys",["community-"+n for n in ("correction","closing-ledger","trust-failed","rent-not-settled","replay")],thumbw=610)

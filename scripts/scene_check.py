@@ -954,6 +954,135 @@ try:
                 assert page.locator('.shop').get_attribute('data-day-seed')==str(day['seed'])
                 gen_shot(kind+'-replay')
             print(f"PASS generated simple, mixed invoice and successive days; 24 exact trades, seeded replay, receipt refunds and rent {width}x{height}")
+            # PR13: two extra generated journeys per viewport, actual input and bell.
+            day=generated_cases[1]['day']
+            def community_start():
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                generated_ready()
+                generated_menu()
+                page.locator('[data-day-seed]').fill(str(day['seed']))
+                page.locator('[data-maths-level]').select_option(day['maths'])
+                page.locator('[data-cash-level]').select_option(day['cashLevel'])
+                page.locator('[data-start-generated]').press('Enter')
+                generated_ready()
+            def trust_is(value,band):
+                plant=page.locator('[data-preview=trust]')
+                assert plant.get_attribute('aria-label')==f'Community plant, trust {value} percent'
+                assert plant.get_attribute('data-health')==band
+                assert plant.locator('.plant-tag').inner_text()==f'Trust {value}%'
+                assert f'trust {value} percent' in page.locator('#trust-live').inner_text()
+                assert plant.locator('.art use').get_attribute('href').endswith('#potplant'+('' if band=='healthy' else '-'+band))
+            def community_shot(name,price=''):
+                page.screenshot(path=str(OUT/f"{width}x{height}-community-{name}.png"),animations="disabled")
+                assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight===innerHeight")
+                assert page.locator('.plant-tag,.plant-note,.plant-note p,.speech p,#receipt-status').evaluate_all("(ns)=>ns.every(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1)"),(width,height,name)
+                if page.locator('#object-workbench').is_visible():
+                    assert_expanded_layout(page,width,height,'community-'+name,price)
+            def community_submit(cents):
+                page.locator('#price').fill(gen_money(cents))
+                page.locator('#price').press('Enter')
+            community_start()
+            opening=page.locator('.drawer strong').inner_text()
+            opening_stock=page.locator('.stock-tag').all_inner_texts()
+            trust_is(80,'healthy')
+            open_prop(page,'trust')
+            community_shot('healthy')
+            page.locator('.object-close').click()
+            page.locator('#price').fill('')
+            page.locator('#price').press('Enter')
+            trust_is(80,'healthy')
+            first=day['visits'][0];amount=generated_answer(first)
+            community_submit(amount+1)
+            trust_is(70,'healthy')
+            assert page.locator('.drawer strong').inner_text()==opening
+            assert page.locator('.stock-tag').all_inner_texts()==opening_stock
+            assert page.locator('#object-workbench').get_attribute('data-kind')=='working'
+            community_shot('correction',gen_money(amount+1))
+            page.locator('.object-close').click()
+            community_submit(amount+2)
+            trust_is(60,'healthy')
+            community_submit(amount+1)
+            trust_is(60,'healthy')
+            community_submit(amount+2)
+            trust_is(60,'healthy')
+            page.locator('.object-close').click()
+            community_submit(amount)
+            trust_is(62,'healthy')
+            open_prop(page,'trust')
+            assert page.locator('[data-community=accuracy]').inner_text()=='First try 0/1'
+            assert page.locator('[data-community=satisfaction]').inner_text()=='Happy 0 · Reassured 1'
+            community_shot('reassured',gen_money(amount))
+            page.locator('.object-close').click()
+            page.locator('.talk-next').click()
+            generated_ready()
+            for j,v in enumerate(day['visits'][1:]):
+                amount=generated_answer(v)
+                community_submit(amount)
+                assert page.locator('.shop').get_attribute('data-shift')=='settled'
+                page.locator('.talk-next').click()
+                if j<len(day['visits'])-2: generated_ready()
+            page.wait_for_function("document.querySelector('.shop').dataset.shift==='complete'")
+            assert page.locator('#receipt-status').inner_text()=='RENT PAID'
+            assert page.locator('[data-account=rent] b').inner_text()=='$25.00'
+            trust_is(76,'healthy')
+            community_shot('closing-ledger',gen_money(amount))
+            open_prop(page,'trust')
+            assert page.locator('[data-community=accuracy]').inner_text()=='First try 7/8'
+            assert page.locator('[data-community=completion]').inner_text()=='Served 8/8'
+            assert page.locator('[data-community=satisfaction]').inner_text()=='Happy 7 · Reassured 1'
+            community_shot('closing-plant',gen_money(amount))
+            page.locator('.talk-next').click()
+            generated_ready()
+            trust_is(80,'healthy')
+            assert page.locator('.drawer strong').inner_text()==opening
+            assert page.locator('.stock-tag').all_inner_texts()==opening_stock
+            # Earn the flowering band, then lose trust on a later encounter.
+            # Six correct visits yield 92%; failure must not settle rent or the seventh visit.
+            for v in day['visits'][:6]:
+                amount=generated_answer(v)
+                community_submit(amount)
+                page.locator('.talk-next').click()
+                generated_ready()
+            trust_is(92,'thriving')
+            open_prop(page,'trust')
+            community_shot('thriving')
+            page.locator('.object-close').click()
+            v=day['visits'][6];amount=generated_answer(v)
+            cash_before=page.locator('.drawer strong').inner_text()
+            stock_before=page.locator('.stock-tag').all_inner_texts()
+            for k in range(1,11):
+                community_submit(amount+k)
+                assert page.locator('.drawer strong').inner_text()==cash_before
+                assert page.locator('.stock-tag').all_inner_texts()==stock_before
+                if k in (4,7):
+                    value=92-10*k
+                    band='struggling' if k==4 else 'critical'
+                    trust_is(value,band)
+                    open_prop(page,'trust')
+                    community_shot(band,gen_money(amount+k))
+                    page.locator('.object-close').click()
+            trust_is(0,'critical')
+            assert page.locator('.shop').get_attribute('data-shift')=='failed'
+            assert page.locator('.shop').get_attribute('data-failure')=='trust'
+            assert page.locator('.confirm').is_disabled()
+            assert 'Trust lost' in page.locator('#receipt-status').inner_text()
+            community_shot('trust-failed',gen_money(amount+10))
+            open_prop(page,'rent')
+            assert page.locator('.rent-stamp').inner_text()=='NOT SETTLED'
+            community_shot('rent-not-settled',gen_money(amount+10))
+            page.locator('.talk-next').click()
+            generated_ready()
+            trust_is(80,'healthy')
+            assert page.locator('.shop').get_attribute('data-failure') is None
+            assert page.locator('.shop').get_attribute('data-day-seed')==str(day['seed'])
+            assert page.locator('.shop').get_attribute('data-day-maths')==day['maths']
+            assert page.locator('.shop').get_attribute('data-day-cash')==day['cashLevel']
+            assert page.locator('.drawer strong').inner_text()==opening
+            assert page.locator('.stock-tag').all_inner_texts()==opening_stock
+            assert page.locator('#item-name').inner_text()==day['visits'][0]['item']['name']
+            community_shot('replay')
+            print(f"PASS community corrected and trust-failure generated journeys {width}x{height}")
+
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
         animated=browser.new_page(viewport={"width":1366,"height":768},reduced_motion="no-preference")
@@ -1069,7 +1198,17 @@ try:
         touch.locator('#price').fill(gen_money(generated_answer(first['visits'][0])))
         touch.locator('.confirm').tap()
         assert touch.locator('.shop').get_attribute('data-shift')=='settled'
-        print("PASS generated day selection and settlement by touch")
+        touch.locator('.talk-next').tap()
+        touch.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
+        wrong=gen_money(generated_answer(first['visits'][1])+1)
+        touch.locator('#price').fill(wrong)
+        touch.locator('.confirm').tap()
+        assert touch.locator('[data-preview=trust]').get_attribute('aria-label')=='Community plant, trust 72 percent'
+        touch.locator('.object-close').tap()
+        touch.locator('[data-preview=trust]').tap()
+        assert touch.locator('[data-community=accuracy]').inner_text()=='First try 1/1'
+        assert touch.locator('[data-community=completion]').inner_text()=='Served 1/8'
+        print("PASS generated day selection, trust correction and plant inspection by touch")
         print("PASS keyboard, switching, outside dismissal, resize, price retention and emulated touch")
         # Trust failure ends play; replay resets the entire shift.
         page.goto(f"http://127.0.0.1:{server.server_port}/")

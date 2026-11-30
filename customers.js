@@ -34,7 +34,7 @@ export function mountCustomers(shop,{onVisitChange=()=>{},onReady=()=>{},onNext=
     const bell=settled||failed||finished;
     const face=outcome?.face||b.face;
     portrait.querySelector('use').setAttribute('href',href(face));
-    line.textContent=finished?(closingFailed?'Rent unpaid. Ring to replay.':v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
+    line.textContent=finished?(closingFailed?(shop.dataset.failure==='trust'?'Trust lost. Ring to replay.':'Rent unpaid. Ring to replay.'):v.economy?'Shop closed. Ring to replay.':'Shift complete! Ring to replay.'):outcome?.line||b.line;
     stage.dataset.customer=v.customer.id;
     stage.dataset.beat=String(beat);
     stage.dataset.expression=face;
