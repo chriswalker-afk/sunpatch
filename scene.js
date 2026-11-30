@@ -180,6 +180,11 @@ for (const trigger of triggers) {
 }
 closeKey.addEventListener('click', () => closeObject());
 pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
+body.addEventListener('input',event=>{
+  if(active==='rent'&&rentView==='generated'&&event.target.matches('[data-day-seed]')){
+    event.target.removeAttribute('aria-invalid');body.querySelector('[data-day-error]').hidden=true;
+  }
+});
 body.addEventListener('click', event => {
   if(event.target.closest('[data-lot-step]')&&active?.startsWith('stock-')){
     const key=active.slice(6), lots=key==='compost-only'?compostLots(shift.lots):lotsForShelf(shift.lots,key);
@@ -343,7 +348,7 @@ function submit(){
     guideEvent({type:failed?'failed':'mistake'});
     setReceipt('wrong',failed?'Trust lost. Replay.':'Check the price.');
     const reaction=responses[currentVisit.customer.id],doc=documentView(currentVisit);
-    const line=doc?(doc.record?'Could you check that entry?':'Could you check the total?'):(result.direction==='too-low'?reaction.low:reaction.high);
+    const line=currentVisit.generated?(currentVisit.item.direction==='record'?'Could you check that entry?':currentVisit.item.direction==='return'?'Could you check my refund?':currentVisit.item.direction==='buy'?'Could you check the payment?':'Could you check the order total?'):doc?(doc.record?'Could you check that entry?':'Could you check the total?'):(result.direction==='too-low'?reaction.low:reaction.high);
     customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line:failed?'I think we’ll close for today.':line});
     openObject('sprig',{focus:false,toggle:false});
     if(!failed)price.focus({preventScroll:true});
