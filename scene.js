@@ -19,6 +19,7 @@ import {applyKeepsakes,sprigHref,flagNewKeepsake} from './keepsakes.js';
 import {createSoundPlayer,cuesFor,readSound,writeSound,SOUND_KEY} from './sound.js';
 import {localCompletions,completionFor} from './completions.js';
 import {readClassCode,startSeed,dayNotOpened,createTour,tourEvent,tourView,readTourDone,writeTourDone} from './onboarding.js';
+import {VERSION_LABEL} from './version.js';
 // PR03: one non-modal object at a time; customer visits drive the inspection details.
 const shop = document.querySelector('.shop');
 const wall = document.querySelector('.backwall');
@@ -517,7 +518,7 @@ const pickSeed=()=>startSeed(()=>window.localStorage,freshSeed);
 function viable(make){const fixed=readClassCode(()=>window.localStorage)!==null;for(let i=0;i<(fixed?1:12);i++){const result=make(i===0?daySettings.seed:freshSeed());if(result.status==='ok')return result;}return null;}
 function soundControls(){
   const s=readSound(()=>window.localStorage);
-  return '<p class="radio-status" data-sound-status>'+(s.on?'Sound on · '+s.volume:'Radio is quiet.')+'</p><button type="button" class="sound-switch" aria-pressed="'+s.on+'">Sound <span class="switch-state">'+(s.on?'On':'Off')+'</span></button><div class="volume-keys" role="group" aria-label="Volume">'+['quiet','medium','clear'].map(v=>'<button type="button" class="volume-key" data-volume="'+v+'" aria-pressed="'+(s.volume===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div>';
+  return '<p class="radio-status" data-sound-status>'+(s.on?'Sound on · '+s.volume:'Radio is quiet.')+'</p><button type="button" class="sound-switch" aria-pressed="'+s.on+'">Sound <span class="switch-state">'+(s.on?'On':'Off')+'</span></button><div class="volume-keys" role="group" aria-label="Volume">'+['quiet','medium','clear'].map(v=>'<button type="button" class="volume-key" data-volume="'+v+'" aria-pressed="'+(s.volume===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><small class="version">'+VERSION_LABEL+'</small>';
 }
 function keepsakeLine(){return 'New keepsake: '+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'. Equip it in the album.';}
 function keepsakeNote(tag){return '<'+tag+' class="keepsake-note" data-keepsake-note><span class="keepsake-full">New keepsake: <b>'+keepsakeNews.map(id=>keepsake(id).name).join(', ')+'</b><span class="keepsake-hint">. Equip it in the album.</span></span><span class="keepsake-short" aria-hidden="true">New keepsake'+(keepsakeNews.length>1?'s':'')+'!</span></'+tag+'>';}

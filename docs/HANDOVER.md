@@ -57,3 +57,26 @@ Same exact candidate, same relevant base/integration and test inputs, matching r
 > Resume Sunpatch from DEVELOPMENT_STATUS.md and the latest Sunpatch checkpoint on the active GitHub PR. Verify live head/base and CI identity, reuse only valid recorded evidence, complete the exact next action, and update the checkpoint. Preserve all acceptance gates. Report blockers rather than merging prematurely. End with the next bounded prompt.
 
 The user should be able to issue this in a new conversation without reconstructing the old transcript.
+
+## v1.0 maintenance
+
+- **Every PR, CI (`Scene QA`) runs:**
+  - unit tests;
+  - the QA export and independent maths oracle on a 64-seed sweep, with the answer key PDF as an artifact;
+  - the static build;
+  - five browser shards with screenshot artifacts, review sheets and `CHECKLIST.md`;
+  - five sound-on shards.
+- **Full sweep:** label the PR `qa-sweep`, or run *QA sweep* manually: 2,048 seeds × 4 settings of standalone days, plus 512 × 4 × 10-day campaigns. It takes about a minute.
+- **Local:**
+  - `npm ci && npm test`;
+  - `node scripts/qa_export.mjs --seeds 2048 --campaign-seeds 512 --days 10 --out artifacts/qa`;
+  - `python3 -I scripts/maths_oracle.py artifacts/qa`;
+  - `python3 -I scripts/answer_key.py artifacts/qa`;
+  - `SCENE_VIEWPORT=844x390 python scripts/scene_check.py`.
+- **Adding or changing an authored encounter:**
+  1. Edit `training-shifts.js`.
+  2. Run the oracle: it must still pass and its mutation self-test report 5/5.
+  3. Regenerate and re-review the answer key.
+  4. Update any browser-journey answer lists that cover that shift.
+- **Adding a screenshot:** add its name (without the size prefix) to `docs/qa/captures.txt`; the checklist fails on unlisted or missing captures.
+- **Where evidence lives:** PR checkpoint comments (exact head, run, per-viewport results), CI artifacts (screenshots, checklist, answer key, sweep summary) and `DEVELOPMENT_STATUS.md`.

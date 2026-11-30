@@ -55,3 +55,7 @@ Inspect actual browser captures at **1920×1080, 1366×768, 1280×720, 1024×768
 ## 4. Final gate and merge
 
 Record each gate as PASS, FAIL, PENDING, BLOCKED or N/A with reason. A screenshot record includes run/attempt, viewport, filename/label, what was actually inspected, and findings. Only reuse previously verified evidence if the relevant revision and inputs still match; document any justified scope of invalidation after a fix. Do not mark an entire gate green from a subset of tests. Required exact-head CI must be green. Verify current PR/base, review the focused diff, resolve known defects and check merge authorization immediately before merging. Record merge SHA and deployment identity if applicable. Follow [HANDOVER.md](HANDOVER.md) to keep the evidence durable without changing the tested head.
+
+## 5. Final QA tools (PR18)
+
+The independent maths oracle (`scripts/maths_oracle.py`, fed by `scripts/qa_export.mjs`) checks every answer and worked step from raw visit facts, reconciles taxed sales and audits leakage. It runs on every PR with a 64-seed sweep; the full sweep is `.github/workflows/qa-sweep.yml`. `scripts/capture_checklist.py` enforces `docs/qa/captures.txt` and writes the per-capture review ledger. Use these alongside, not instead of, the gates above.
