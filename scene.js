@@ -1,9 +1,10 @@
 import {economySummary} from './economy.js';
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
-import {createShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
+import {createShift,activeShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
+import {generateDay,validSeed} from './customer-generator.js';
 import {lotsForShelf,compostLots,quantityOf} from './inventory.js';
 import {mountCalculator} from './calculator.js';
-import {getShift,SHIFTS,rulesForShift,effectiveSkill} from './training-shifts.js';
+import {SHIFTS,rulesForShift,effectiveSkill} from './training-shifts.js';
 import {mountCustomers} from './customers.js';
 import {documentView} from './visit-pricing.js';
 import {VISITS,dollars} from './visits.js';
@@ -28,15 +29,17 @@ const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm')
 const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
 
-const chosen=()=>getShift(shift.shiftId);
+const chosen=()=>activeShift(shift);
+const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+let daySettings={seed:freshSeed(),maths:'mixed',cashLevel:'standard'};
 const art = id => '<svg class="art detail-art" aria-hidden="true" focusable="false"><use href="assets/objects.svg#'+id+'"/></svg>';
 const fact = (label, value) => '<div class="detail-fact"><span>'+label+'</span><strong>'+value+'</strong></div>';
 const paper = (label, value, note) => '<div class="notice-detail"><span>'+label+'</span><strong>'+value+'</strong><p>'+note+'</p></div>';
 function rulePage() {
-  const rules=rulesForShift(shift.shiftId);
+  const rules=rulesForShift(shift.shiftId,currentVisit);
   return '<div class="guide-page"><div class="guide-tabs" role="group" aria-label="Price guide pages">'+
     Object.keys(rules).map(key => '<button type="button" class="paper-tab" data-guide-page="'+key+'" aria-pressed="'+(guidePage===key)+'">'+(key==='produce'?'Produce':'Supplies')+'</button>').join('')+
-    '</div><dl class="rule-list">'+rules[guidePage].map(([label,value,kind])=>'<div><dt>'+label+'</dt><dd class="'+kind+'">'+value+'</dd></div>').join('')+'</dl>'+(chosen().skill>=5&&chosen().skill<=7?'<p class="successive-guide-note">Each rule uses the new price. Follow the item’s order.</p>':'')+'</div>';
+    '</div><dl class="rule-list">'+rules[guidePage].map(([label,value,kind])=>'<div><dt>'+label+'</dt><dd class="'+kind+'">'+value+'</dd></div>').join('')+'</dl>'+((chosen().generated?effectiveSkill(currentVisit)>=5&&effectiveSkill(currentVisit)<=7:chosen().skill>=5&&chosen().skill<=7)?'<p class="successive-guide-note">Each rule uses the new price. Follow the item’s order.</p>':'')+'</div>';
 }
 const moneySigned=n=>n<0?'−'+dollars(-n):dollars(n);
 const account=(label,n,key)=>'<div class="account-line" data-account="'+key+'"><span>'+label+'</span><b>'+moneySigned(n)+'</b></div>';
@@ -58,7 +61,7 @@ function economyLedger(){
 }
 function rentNotice(){
   const e=economySummary(shift),state=e.status==='closed'?'PAID':e.status==='failed'?'UNPAID':'DUE AT CLOSE';
-  return {kind:'rent-bill',title:'Rent notice',html:'<div class="rent-bill document-sheet"><div class="rent-stamp" data-rent-status="'+e.status+'">'+state+'</div>'+
+  return {kind:'rent-bill',title:chosen().generated?'Rent · '+chosen().seed:'Rent notice',html:'<div class="rent-bill document-sheet"><div class="rent-stamp" data-rent-status="'+e.status+'">'+state+'</div>'+
     '<dl class="document-lines"><div><dt>Daily rent</dt><dd>'+dollars(e.rentCents)+'</dd></div><div><dt>Available</dt><dd>'+dollars(e.availableCents)+'</dd></div></dl>'+
     '<small>'+(e.status==='failed'?'Not enough available cash. Shop closed.':e.status==='closed'?'Settled once. Tax remains reserved.':'Tax is reserved. Ring bell at close.')+'</small>'+
     '<button type="button" class="economy-paper-key" data-shift-menu>Shift choices</button></div>'};
@@ -91,7 +94,7 @@ function describe(id) {
       if(i.direction==='return'){
         const sale=shift.sales.find(x=>x.id===i.receiptId);
         if(!sale)throw new Error('Return receipt missing');
-        return {kind:'document',title:'Original receipt',html:'<div class="document-sheet return-sheet"><div class="document-heading"><small>RECEIPT '+sale.id+'</small><strong>Spades · '+currentVisit.customer.name+'</strong></div><dl class="document-lines"><div><dt>Original order</dt><dd>'+sale.quantity+'</dd></div><div><dt>Paid incl. tax</dt><dd>'+dollars(sale.grossCents)+'</dd></div><div><dt>Returning</dt><dd>'+i.returnQuantity+'</dd></div><div class="document-target"><dt>Refund due</dt><dd>?</dd></div></dl></div>'};
+        return {kind:'document',title:'Original receipt',html:'<div class="document-sheet return-sheet"><div class="document-heading"><small>RECEIPT '+sale.id+'</small><strong>'+(currentVisit.generated?(shift.records.find(r=>r.id===i.receiptId)?.item||i.name):'Spades')+' · '+currentVisit.customer.name+'</strong></div><dl class="document-lines"><div><dt>Original order</dt><dd>'+sale.quantity+'</dd></div><div><dt>Paid incl. tax</dt><dd>'+dollars(sale.grossCents)+'</dd></div><div><dt>Returning</dt><dd>'+i.returnQuantity+'</dd></div><div class="document-target"><dt>Refund due</dt><dd>?</dd></div></dl></div>'};
       }
       if(doc)return {kind:'document',title:doc.heading,html:'<div class="document-sheet"><div class="document-heading"><small>SUNPATCH · '+i.name+'</small><strong>'+doc.condition+'</strong></div><dl class="document-lines"><div><dt>'+doc.givenLabel+'</dt><dd>'+doc.givenValue+'</dd></div><div><dt>Rate</dt><dd>'+doc.rate+'</dd></div><div class="document-target"><dt>'+doc.targetLabel+'</dt><dd>?</dd></div></dl>'+(doc.record?'<small class="document-no-payment">Record only · no payment</small>':'')+'</div>'};
       return {kind:'inspect',title:'Closer look',html:'<div class="inspection-detail"><div class="magnifier">'+art(i.art)+'</div><div class="inspection-label">'+fact(i.name+' · '+i.direction,dollars(i.baseCents)+' base')+'<strong>'+i.condition+'</strong><p>'+i.detail+'</p></div></div>'};
@@ -114,7 +117,8 @@ function describe(id) {
     case 'clock': return {kind:'clock',title:'Shop clock',html:paper('Day 1','9:00 am','The morning shift begins.')};
     case 'rent': {
       if(rentView==='rent')return rentNotice();
-      if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button></div><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div>'};
+      if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button><button class="economy-paper-key generated-key" type="button" data-generated-menu>Generated day</button><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div></div>'};
+      if(rentView==='generated')return {kind:'generated-menu',title:'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="Choose a new random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>Open shop</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
       return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-label="'+(x.training?'Shift '+x.id+': '+x.title:x.title)+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
     case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p></div>'};
@@ -138,6 +142,10 @@ function render() {
     workbench.dataset.shiftPage=String(shiftPage+1);
   }else delete workbench.dataset.shiftPage;
   body.innerHTML = content.html; // Trusted, local fixtures only; never insert player input here.
+  if(content.kind==='generated-menu'){
+    const normal=document.createElement('span');normal.dataset.dayTitle='';normal.textContent=content.title;
+    const status=body.querySelector('[data-day-error]');title.replaceChildren(normal,status);
+  }
 }
 function closeObject({restore=true}={}) {
   if (!active) return;
@@ -176,6 +184,16 @@ for (const trigger of triggers) {
 }
 closeKey.addEventListener('click', () => closeObject());
 pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
+function setDayError(message=''){
+  const status=title.querySelector('[data-day-error]'),normal=title.querySelector('[data-day-title]');
+  if(!status||!normal)return;
+  status.textContent=message;status.hidden=!message;normal.hidden=!!message;
+}
+body.addEventListener('input',event=>{
+  if(active==='rent'&&rentView==='generated'&&event.target.matches('[data-day-seed]')){
+    event.target.removeAttribute('aria-invalid');setDayError();
+  }
+});
 body.addEventListener('click', event => {
   if(event.target.closest('[data-lot-step]')&&active?.startsWith('stock-')){
     const key=active.slice(6), lots=key==='compost-only'?compostLots(shift.lots):lotsForShelf(shift.lots,key);
@@ -183,6 +201,25 @@ body.addEventListener('click', event => {
   }
   if(active==='rent'&&event.target.closest('[data-economy-menu]')){rentView='economy';render();title.focus({preventScroll:true});return;}
   if(active==='rent'&&event.target.closest('[data-shift-menu]')){rentView='shifts';shiftPage=0;render();title.focus({preventScroll:true});return;}
+  if(active==='rent'&&event.target.closest('[data-generated-menu]')){
+    if(chosen().generated)daySettings={seed:chosen().seed,maths:chosen().maths,cashLevel:chosen().cashLevel};
+    rentView='generated';render();title.focus({preventScroll:true});return;
+  }
+  if(active==='rent'&&event.target.closest('[data-generated-back]')){rentView='economy';render();title.focus({preventScroll:true});return;}
+  if(active==='rent'&&rentView==='generated'&&event.target.closest('[data-new-seed]')){
+    let next=freshSeed();if(next===validSeed(body.querySelector('[data-day-seed]').value))next=(next+1)>>>0;
+    body.querySelector('[data-day-seed]').value=String(next);body.querySelector('[data-day-seed]').removeAttribute('aria-invalid');setDayError();
+    body.querySelector('[data-day-seed]').focus({preventScroll:true});return;
+  }
+  if(active==='rent'&&rentView==='generated'&&event.target.closest('[data-start-generated]')){
+    const input=body.querySelector('[data-day-seed]'),seed=validSeed(input.value);
+    if(seed===null){setDayError('Seed: 0–4294967295');input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
+    input.removeAttribute('aria-invalid');
+    daySettings={seed,maths:body.querySelector('[data-maths-level]').value,cashLevel:body.querySelector('[data-cash-level]').value};
+    const result=generateDay(daySettings);
+    if(result.status!=='ok'){setDayError('Try a new seed');return;}
+    chooseShift('generated',{definition:result.shift});return;
+  }
   const selection=event.target.closest('[data-shift-id]');
   if(selection&&active==='rent'){chooseShift(selection.dataset.shiftId);return;}
   const coach=event.target.closest('[data-coach-action]');
@@ -248,10 +285,10 @@ function coachAction(action){
   else if(action==='mental'){guideEvent({type:'mental'});price.focus({preventScroll:true});}
   else if(action==='focus-till')price.focus({preventScroll:true});
 }
-function chooseShift(id){
+function chooseShift(id,options={}){
   if(!customerController?.canSwitch())return;
-  const next=getShift(id);
-  shift=createShift(id);tutorial=createTutorial();working=null;receiptPage=0;ready=false;
+  shift=createShift(id,options);const next=activeShift(shift);
+  tutorial=createTutorial();working=null;receiptPage=0;ready=false;
   closeObject({restore:false});
   customerController.switchVisits(next.visits);
   byId.get('rent').focus({preventScroll:true});
@@ -261,6 +298,8 @@ function trustLabel(){return shift.trust>=90?'Thriving':shift.trust>=60?'Healthy
 function sync(){
   shop.dataset.shift=shift.phase;
   shop.dataset.trainingShift=shift.shiftId;
+  if(chosen().generated){shop.dataset.daySeed=String(chosen().seed);shop.dataset.dayMaths=chosen().maths;shop.dataset.dayCash=chosen().cashLevel;}
+  else{delete shop.dataset.daySeed;delete shop.dataset.dayMaths;delete shop.dataset.dayCash;}
   const selected=chosen(), training=selected.training, economy=selected.economy;
   shop.querySelector('.drawer strong').textContent=training?shift.records.length+'/'+selected.visits.length:dollars(economy?economySummary(shift).availableCents:shift.cashCents);
   shop.querySelector('.drawer > span').textContent=training?'Served':economy?'Available':'Cash';
@@ -318,7 +357,7 @@ function submit(){
     guideEvent({type:failed?'failed':'mistake'});
     setReceipt('wrong',failed?'Trust lost. Replay.':'Check the price.');
     const reaction=responses[currentVisit.customer.id],doc=documentView(currentVisit);
-    const line=doc?(doc.record?'Could you check that entry?':'Could you check the total?'):(result.direction==='too-low'?reaction.low:reaction.high);
+    const line=currentVisit.generated?(currentVisit.item.direction==='record'?'Could you check that entry?':currentVisit.item.direction==='return'?'Could you check my refund?':currentVisit.item.direction==='buy'?'Could you check the payment?':'Could you check the order total?'):doc?(doc.record?'Could you check that entry?':'Could you check the total?'):(result.direction==='too-low'?reaction.low:reaction.high);
     customerController.react({kind:failed?'failed':'incorrect',face:currentVisit.customer.id+'-concerned',line:failed?'I think we’ll close for today.':line});
     openObject('sprig',{focus:false,toggle:false});
     if(!failed)price.focus({preventScroll:true});
@@ -354,7 +393,7 @@ customerController=mountCustomers(shop,{
   onVisitChange(visit){currentVisit=visit;working=null;tutorial=tutorialEvent(tutorial,{type:'visit',index:shift.index},visit);calculator.reset();price.removeAttribute('aria-invalid');setReceipt('','');if(active==='item'||active==='sprig'||active==='policy'||active?.startsWith('stock-'))render();sync();},
   onReady(value){ready=value;sync();},
   onNext(visit){shift=advanceShift(shift,visit.id);if(isClosed()){guideEvent({type:shift.phase==='failed'?'failed':'complete'});setReceipt(shift.phase==='failed'?'wrong':'paid',shift.phase==='failed'?'RENT UNPAID':chosen().economy?'RENT PAID':'SHIFT COMPLETE');if(active==='sprig'||active==='item')closeObject({restore:false});}if(active==='sign'||active==='ledger'||active==='rent')render();sync();if(shift.phase==='complete'&&(chosen().training||chosen().economy)){ledgerView='accounts';openObject('ledger',{focus:false,toggle:false});}if(shift.phase==='failed'&&chosen().economy){rentView='rent';openObject('rent',{focus:false,toggle:false});}return shift.phase;},
-  onReplay(){shift=createShift(shift.shiftId);working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
+  onReplay(){shift=createShift(shift.shiftId,{definition:shift.generatedDay});working=null;tutorial=createTutorial();receiptPage=0;closeObject({restore:false});sync();}
 });
 sync();
 

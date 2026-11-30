@@ -1,6 +1,6 @@
 # Sunpatch — development status
 
-**Checkpoint:** 2026-11-29 (Asia/Brunei). Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
+**Checkpoint:** 2026-11-30 (Asia/Brunei). Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
 
 ## Last accepted gameplay milestone: PR11 — Shop economy
 
@@ -39,12 +39,12 @@ All 11 economy, 10 inventory and 15 overview frames per viewport inspected; mixe
 
 PR11 happy-path closing totals: cash $153.50, available $144.50, tax $9.00, inventory $151.30, net sales $90.00, COGS $50.00, profit $15.00, rent paid $25.00. Cash-short demonstration: $10.00 remaining, rent unpaid and failed state.
 
-## Next gameplay milestone: PR12 — Dynamic customer generation
+## Accepted production baseline — deployment PR #14
 
-**Not started.** No generator code, tests or feature branch created in the acceptance session.
+- [PR #14](https://github.com/chriswalker-afk/sunpatch/pull/14) accepted and merged at `a7a166d2d37c1a57efd9a6e781997c5128998bb1`. Exact main run [46334307635](https://github.com/chriswalker-afk/sunpatch/actions/runs/46334307635) passed all seven QA jobs, deployment, public DNS, trusted HTTPS and all 17 published asset checksums. [Final deployment checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/14#issuecomment-7266108521). Gameplay remains PR11. Live site https://sunpatch.mrwalkermaths.com/.
 
-Start a fresh implementation session. Verify main and any open PRs. Read [ROADMAP.md](docs/ROADMAP.md), [GAME_DESIGN.md](docs/GAME_DESIGN.md), [CURRICULUM.md](docs/CURRICULUM.md), [PR11.md](docs/PR11.md) and the relevant current engine/inventory/economy contracts; follow the agreed generator specification (seeded reproducibility, mathematical validation, stock-aware and financially feasible generation). Do not alter the original practice, all 12 authored training shifts or deterministic economy demonstrations. Require bounded generation, graceful exhaustion and targeted tests for invalid/unavailable candidates, reproducible seeds and transaction feasibility. Preserve and extend all existing regression/visual gates. Open a focused PR and checkpoint its exact head and verification state before ending the implementation session; leave final acceptance for a bounded follow-up.
+## Active gameplay milestone: PR12 — Dynamic customer generation
 
-**Next action:** implement PR12 from the accepted baseline in a new conversation. Do not rerun PR11's unchanged acceptance just to resume. New PR12 changes must pass their own exact-head CI and graphical acceptance.
+**Implementation candidate — acceptance pending.** Focused branch `pr12-dynamic-customer-generation` from accepted main `a7a166d2d37c1a57efd9a6e781997c5128998bb1`. See [PR12 contract and acceptance](docs/PR12.md). Live PR metadata and latest structured checkpoint are authoritative for exact SHA, CI results and visual inspection ledger. Do not confuse PR12 gameplay milestone with GitHub pull request number.
 
-This file is a docs-only post-merge status update; the linked gameplay merge commit is the verified runtime baseline. No post-merge deployment verification was requested or performed.
+Next action: complete exact-head acceptance of the implementation PR, fix any issues, inspect actual five-layout screenshot evidence and merge only with user authorization after all applicable gates pass. Confirm exact main production deployment. The subsequent gameplay milestone is PR13 — Community; do not start it in this acceptance session.

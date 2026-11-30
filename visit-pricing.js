@@ -38,3 +38,10 @@ export function documentView(visit){
   const heading=record?'Purchase receipt':visit.item.direction==='buy'?'Supplier invoice':'Sales invoice';
   return {kind,heading,givenLabel,givenValue:formatMoney(amount),rate,condition:visit.item.condition,targetLabel,action,record};
 }
+
+// One adapter for the generator's feasibility simulation and actual settlement.
+export function economyTransactionForVisit(visit,amountCents){
+  const item=visit.item;
+  return {id:visit.id,direction:item.direction,stock:item.stock,amountCents,customerId:visit.customer.id,
+    netCents:item.baseCents,taxBps:item.taxBps,receiptId:item.receiptId,quantity:item.returnQuantity};
+}
