@@ -1,0 +1,18 @@
+import {localCampaignStore} from './campaign-save.js';
+import {campaignSummary} from './campaign.js';
+import {TRAINING_SHIFTS} from './training-shifts.js';
+import {shopURL,readMotion,writeMotion} from './navigation.js';
+const $=id=>document.getElementById(id),storage=()=>window.localStorage,store=localCampaignStore(storage),panel=$('panel'),body=$('panel-body');
+let slot,trigger,bookPage=0;
+const go=intent=>location.assign(shopURL(intent));
+function refresh(){slot=store.read();const c=slot.campaign;$('slot-status').textContent=c?'Day '+c.day+' · Trust '+c.shift.trust+'% · '+({complete:'Rent paid',failed:'Ended',settled:'Trade settled',trading:'Shop open'}[c.shift.phase]||c.shift.phase):({empty:'No saved campaign',invalid:'Unreadable or incompatible save',unavailable:'Storage unavailable'}[slot.status]);$('continue').disabled=!c;}
+function button(label,action){const b=document.createElement('button');b.textContent=label;b.onclick=action;return b;}
+function paragraph(s){const p=document.createElement('p');p.textContent=s;body.append(p);}
+function open(id,title,render){trigger=$(id);$('panel-title').textContent=title;body.replaceChildren();render();panel.showModal();}
+function book(){body.replaceChildren();const grid=document.createElement('div');grid.className='choices';if(bookPage<2){for(const shift of TRAINING_SHIFTS.slice(bookPage*6,bookPage*6+6))grid.append(button('Shift '+shift.id+' · '+shift.title,()=>go(String(shift.id))));}else for(const [id,label] of [['practice','Original practice'],['economy','Shop economy'],['economy-tight','Cash-short day'],['generated','Generated day']])grid.append(button(label,()=>go(id)));body.append(grid);const nav=document.createElement('div');nav.className='choices';['Shifts 1–6','Shifts 7–12','Other practice'].forEach((name,i)=>{const b=button(name,()=>{bookPage=i;book();body.querySelectorAll('.choices:last-child button')[i]?.focus();});b.setAttribute('aria-pressed',String(i===bookPage));nav.append(b);});body.append(nav);}
+$('continue').onclick=()=>{refresh();if(slot.campaign)go('resume');};$('new').onclick=()=>go('new');
+$('training').onclick=()=>open('training','Shopkeeper’s handbook',()=>{bookPage=0;book();});
+$('progress').onclick=()=>open('progress','Community album',()=>{refresh();if(!slot.campaign){paragraph($('slot-status').textContent);return;}const c=slot.campaign,s=campaignSummary(c);paragraph('Day '+c.day+' · '+s.daysSurvived+' survived · Trust '+c.shift.trust+'%');paragraph('Completed '+s.completed+' · First attempt '+s.firstAttemptCorrect+'/'+s.completed);paragraph('Happy '+s.satisfied+' · Reassured '+s.reassured);if(c.shift.phase==='failed')paragraph('Campaign ended. Review your shop or start a new campaign.');});
+$('settings').onclick=()=>open('settings','Workshop radio',()=>{paragraph('Radio is quiet.');const b=button('',()=>{const next=readMotion(storage)==='reduced'?'system':'reduced';if(writeMotion(storage,next))draw();else paragraph('Settings could not be saved.');});function draw(){const v=readMotion(storage);document.documentElement.dataset.motion=v;b.textContent='Reduce motion: '+(v==='reduced'?'On':'System');b.setAttribute('aria-pressed',String(v==='reduced'));}draw();body.append(b);});
+$('guide').onclick=()=>open('guide','Sprig’s guide',()=>{for(const s of ['1. Inspect the goods and their condition.','2. Consult the price guide.','3. Calculate the fair amount.','4. Confirm at the till, then ring the bell.','5. Check the ledger, rent and community plant.'])paragraph(s);});
+$('close').onclick=()=>panel.close();panel.addEventListener('close',()=>trigger?.focus());window.addEventListener('pageshow',refresh);window.addEventListener('storage',refresh);document.documentElement.dataset.motion=readMotion(storage);refresh();
