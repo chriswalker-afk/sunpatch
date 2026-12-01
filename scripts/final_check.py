@@ -117,6 +117,8 @@ def run_final(browser, url, sizes, out):
         p.goto(home)
         p.locator('#settings').click()
         assert p.locator('#panel-body .version').inner_text() == 'Sunpatch v1.0'
+        # No browser tap highlight on storefront or shop controls (it drew a grey box over dialogs on touch).
+        assert p.evaluate("[...document.querySelectorAll('button')].every(b=>getComputedStyle(b).webkitTapHighlightColor==='rgba(0, 0, 0, 0)')"), 'storefront tap highlight'
         shot('storefront-version')
         assert not errors, errors
         ctx.close()
