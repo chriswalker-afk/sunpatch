@@ -2,14 +2,17 @@
 by scene_check. Only genuine UI actions mutate gameplay; read replayed state for
 invariants. The storage failure cases deliberately exercise browser storage."""
 KEY="sunpatch.campaign.v1"
+from onboarding_setup import class_code,skip_tour,open_day
 
 def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout):
     for width,height in sizes:
         errors=[]
         context=browser.new_context(viewport={"width":width,"height":height},reduced_motion="reduce",has_touch=width==844)
+        skip_tour(context)
         p=context.new_page()
         p.on("pageerror",lambda e:errors.append(str(e)))
         def ready():
+            open_day(p,tap=width==844)
             p.wait_for_function("document.querySelector('.window').dataset.phase==='ready' && !document.querySelector('.confirm').disabled")
         def phase(value):
             p.wait_for_function("(v)=>document.querySelector('.shop').dataset.shift===v",arg=value)
@@ -31,7 +34,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             p.locator('[data-campaign-menu]').click()
         def settings():
             p.locator('[data-campaign-new]').click()
-            p.locator('[data-day-seed]').fill('42')
+            class_code(p,42)
             p.locator('[data-maths-level]').select_option('mixed')
             p.locator('[data-cash-level]').select_option('lean')
             p.locator('[data-start-generated]').press('Enter')
@@ -81,7 +84,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             assert p.locator('[data-campaign-resume]').is_disabled()
             settings();shot('confirm');p.locator('[data-campaign-cancel]').click()
             assert saved() is None
-            settings();p.locator('[data-campaign-confirm]').click();ready()
+            settings();p.locator('[data-campaign-confirm]').click();p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')");ready()
             p.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='ok'")
             assert replay()['day']==1;shot('opening')
             c=replay();opening=c['shift']['cashCents'];n=current_answer()
@@ -145,6 +148,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
                 other.locator('[data-campaign-menu]').click()
                 other.locator('[data-campaign-resume]').click()
                 other.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='conflict'")
+                open_day(other)
                 other.locator('#price').fill(money(current_answer()+1));other.locator('.confirm').click()
                 assert saved()==unchanged
             finally:other.close()
@@ -163,7 +167,7 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
             assert 'unreadable' in p.locator('[data-save-status]').inner_text();shot('corrupt')
             settings();p.locator('[data-campaign-cancel]').click()
             assert saved()=='broken save'
-            settings();p.locator('[data-campaign-confirm]').click();ready()
+            settings();p.locator('[data-campaign-confirm]').click();p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')");ready()
             p.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='ok'")
             assert replay()['day']==1
             print(f"PASS campaign progression, direct and resume-route reload boundaries, tax, history, isolation, conflict, trust failure, recovery {width}x{height}")
@@ -172,8 +176,9 @@ def run_campaign(browser, url, sizes, out, answer, money, assert_expanded_layout
         # Quota failure: the player can play, but the UI must never claim saved.
         p=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
         try:
+            skip_tour(p)
             p.add_init_script("Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}")
-            p.goto(url);ready();menu();settings();p.locator('[data-campaign-confirm]').click();ready()
+            p.goto(url);ready();menu();settings();p.locator('[data-campaign-confirm]').click();p.wait_for_function("document.querySelector('.shop').hasAttribute('data-campaign-day')");ready()
             p.wait_for_function("document.querySelector('.shop').dataset.campaignSave==='unsaved'")
             assert saved() is None
             p.locator('[data-preview=rent]').click();assert 'Not saved' in p.locator('[data-save-status]').inner_text();shot('unsaved')

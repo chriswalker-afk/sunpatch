@@ -7,7 +7,7 @@ import {solveProblem} from './percentage-engine.js';
 import {trustBand,communitySummary,customerReaction} from './community.js';
 import {createTutorial,tutorialEvent,tutorialView} from './tutorial.js';
 import {createShift,activeShift,submitPrice,advanceShift,stockSummary,STOCK,signedMoney} from './transactions.js';
-import {generateDay,validSeed} from './customer-generator.js';
+import {generateDay} from './customer-generator.js';
 import {lotsForShelf,compostLots,quantityOf} from './inventory.js';
 import {mountCalculator} from './calculator.js';
 import {SHIFTS,rulesForShift,effectiveSkill} from './training-shifts.js';
@@ -18,6 +18,7 @@ import {localProgressStore,PROGRESS_KEY,awardShift,awardCampaign,starsFor,starTe
 import {applyKeepsakes,sprigHref,flagNewKeepsake} from './keepsakes.js';
 import {createSoundPlayer,cuesFor,readSound,writeSound,SOUND_KEY} from './sound.js';
 import {localCompletions,completionFor} from './completions.js';
+import {readClassCode,startSeed,dayNotOpened,createTour,tourEvent,tourView,readTourDone,writeTourDone} from './onboarding.js';
 // PR03: one non-modal object at a time; customer visits drive the inspection details.
 const shop = document.querySelector('.shop');
 const wall = document.querySelector('.backwall');
@@ -36,6 +37,10 @@ let motion = readMotion(()=>window.localStorage);
 shop.dataset.motion=motion;
 let currentVisit = VISITS[0];
 let shift=createShift(), ready=false, working=null, receiptPage=0, tutorial=createTutorial();
+// PR18A: a campaign day starts CLOSED with an empty window until the player flips the sign.
+let awaitingCampaign=['new','resume'].includes(entryIntent(location.search)), openedDay=0, tour=null;
+const shopClosedNow=()=>awaitingCampaign||(!!campaign&&dayNotOpened(campaign)&&openedDay!==campaign.day);
+if(awaitingCampaign)shop.dataset.shopClosed='true';
 const price=shop.querySelector('#price'), confirm=shop.querySelector('.confirm'), receiptStatus=shop.querySelector('#receipt-status');
 const calculator=mountCalculator(shop.querySelector('.calculator'),{onPress(key,result){sound.event({type:'key'});if(key==='=')guideEvent({type:'equals',...result});}});
 let customerController;
@@ -200,6 +205,12 @@ function describe(id) {
       return {kind:'inspect',title:'Closer look',html:'<div class="inspection-detail"><div class="magnifier">'+art(i.art)+'</div><div class="inspection-label">'+fact(i.name+' · '+i.direction,dollars(i.baseCents)+' base')+'<strong>'+i.condition+'</strong><p>'+i.detail+'</p></div></div>'};
     }
     case 'sprig': {
+      const tv=tourView(tour);
+      if(tv){
+        const key=(a,label,cls)=>'<button type="button" class="'+cls+'" data-tour-action="'+a+'">'+label+'</button>';
+        return {kind:'coach',title:'Sprig',html:'<div class="coach-note tour-note" data-tour-step="'+tv.step+'" data-tour-target="'+tv.target+'"><div class="coach-message"><svg class="art detail-art" aria-hidden="true" focusable="false"><use href="'+sprigHref(progress.record,tv.target==='sprig'?'sprig':'sprig-point-right')+'"/></svg><div><small>Shop tour · '+tv.step+'/'+tv.total+'</small><p>'+tv.line+'</p></div></div><div class="coach-actions">'+(tv.canBack?key('back','Back','coach-mental'):'')+(tv.canNext?key('next',tv.last?'Let’s trade':'Next','coach-button'):'')+key('skip','Skip tour','coach-mental')+'</div></div>'};
+      }
+      if(campaign&&shopClosedNow())return {kind:'coach',title:'Sprig',html:'<div class="coach-note"><div class="coach-message"><svg class="art detail-art" aria-hidden="true" focusable="false"><use href="'+sprigHref(progress.record,'sprig-point-right')+'"/></svg><div><small>Before we open</small><p>The shop is closed. Flip the sign to open it.</p></div></div><div class="coach-actions"><button type="button" class="coach-button" data-tour-action="start">Shop tour</button><button type="button" class="coach-mental" data-storefront>Back to storefront</button></div></div>'};
       // Show authoritative working only after a mathematical mistake.
       if(working){
         const skill=effectiveSkill(currentVisit),successive=skill>=5&&skill<=7,doc=documentView(currentVisit);
@@ -222,7 +233,7 @@ function describe(id) {
       if(['campaign-menu','campaign-status','campaign-confirm'].includes(rentView))return campaignPanel();
       if(rentView==='rent')return rentNotice();
       if(rentView==='economy')return {kind:'economy-menu',title:'Shop economy',html:'<div class="economy-menu"><p>Real cash · tax · rent</p><div class="economy-choices"><button class="economy-paper-key" type="button" data-shift-id="economy">Shop day</button><button class="economy-paper-key" type="button" data-shift-id="economy-tight">Cash-short day</button><button class="economy-paper-key generated-key" type="button" data-generated-menu>Generated day</button><button type="button" class="economy-paper-key" data-campaign-menu>Campaign</button><button type="button" class="economy-paper-key" data-shift-menu>Training shifts</button></div></div>'};
-      if(['generated','campaign-settings'].includes(rentView))return {kind:'generated-menu',title:rentView==='campaign-settings'?'Plan a campaign':'Plan a shop day',html:'<div class="generated-slip"><div class="seed-row"><label>Seed <input type="text" inputmode="numeric" aria-describedby="day-error" maxlength="10" pattern="[0-9]{1,10}" data-day-seed value="'+daySettings.seed+'" aria-label="Day seed, 0 to 4294967295"></label><button type="button" class="economy-paper-key" data-new-seed aria-label="New seed, choose a random seed">New seed</button></div><div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>'+(rentView==='campaign-settings'?'Review start':'Open shop')+'</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
+      if(['generated','campaign-settings'].includes(rentView))return {kind:'generated-menu',title:rentView==='campaign-settings'?'Plan a campaign':'Plan a shop day',html:'<div class="generated-slip">'+classNote()+'<div class="day-levels"><label>Maths <select data-maths-level><option value="simple"'+(daySettings.maths==='simple'?' selected':'')+'>Simple</option><option value="mixed"'+(daySettings.maths==='mixed'?' selected':'')+'>Mixed</option></select></label><label>Cash <select data-cash-level><option value="standard"'+(daySettings.cashLevel==='standard'?' selected':'')+'>$100</option><option value="lean"'+(daySettings.cashLevel==='lean'?' selected':'')+'>$40</option></select></label></div><div class="day-actions"><button type="button" class="economy-paper-key" data-generated-back>Back</button><button type="button" class="economy-paper-key generated-key" data-start-generated>'+(rentView==='campaign-settings'?'Review start':'Open shop')+'</button></div><small class="day-error" id="day-error" data-day-error role="status" aria-live="polite" hidden></small></div>'};
       return {kind:'shifts',title:'Training shifts',html:'<div class="shift-picker"><p>'+(shiftPage===0?'New shift · shop day on page 2':'Choose a shift · restarts play')+'</p><div class="shift-options">'+SHIFTS.slice(shiftPage===0?0:8,shiftPage===0?8:13).map(x=>'<button type="button" class="shift-card" data-shift-id="'+x.id+'" aria-pressed="'+(x.id===shift.shiftId)+'"><b>'+(x.training?x.id:'✦')+'</b><span>'+x.short+'</span><span class="sr-only">'+(x.training?', Shift '+x.id+': '+x.title:', '+x.title)+'</span></button>').join('')+(shiftPage===1?'<button type="button" class="economy-card" data-economy-menu aria-label="Shop economy demonstrations"><b>$</b><span>Shop economy</span></button>':'')+'</div></div>'};
     }
     case 'sign': return {kind:'sign',title:'Shop sign',html:'<div class="sign-detail"><span class="open-sign">'+(isClosed()?'CLOSED':'OPEN')+'</span><p>'+(campaign&&isClosed()?'Campaign closed. Ring for choices.':shift.failureReason==='trust'?'Trust lost. Ring to replay.':shift.failureReason==='rent'?'Rent unpaid. Ring to replay.':isClosed()?'Ring the bell to replay.':'Ready to welcome the community.')+'</p><button type="button" class="economy-paper-key" data-storefront>Return to storefront</button></div>'};
@@ -286,6 +297,7 @@ for (const trigger of triggers) {
   trigger.setAttribute('aria-expanded','false');
   trigger.addEventListener('click', () => openObject(trigger.dataset.preview));
 }
+byId.get('sign').addEventListener('click',event=>{if(campaign&&shopClosedNow()){event.stopImmediatePropagation();openShop();}},true);
 closeKey.addEventListener('click', () => closeObject());
 pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':campaign&&ledgerView==='receipts'?'history':campaign&&ledgerView==='history'?'archive':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
 function setDayError(message=''){
@@ -293,11 +305,6 @@ function setDayError(message=''){
   if(!status||!normal)return;
   status.textContent=message;status.hidden=!message;normal.hidden=!!message;
 }
-body.addEventListener('input',event=>{
-  if(active==='rent'&&['generated','campaign-settings'].includes(rentView)&&event.target.matches('[data-day-seed]')){
-    event.target.removeAttribute('aria-invalid');setDayError();
-  }
-});
 async function enterCampaign(c,{start=false}={}){
   if(!customerController?.canSwitch()||leasePending)return;
   const view=rentView;
@@ -320,7 +327,31 @@ async function enterCampaign(c,{start=false}={}){
   if(settled){price.value=dollars(shift.records.at(-1).amountCents).slice(1);setReceipt('paid',v.item.direction==='record'?'RECORDED':v.item.direction==='buy'?'PAID':v.item.direction==='return'?'REFUNDED':'RECEIVED');}
   else if(incorrect){working=solveProblem(problemForVisit(v));price.value=dollars(shift.lastWrongCents).slice(1);price.setAttribute('aria-invalid','true');setReceipt('wrong',trustFailed?'Campaign ended.':'Check the price.');}
   else if(isClosed())setReceipt(failed?'wrong':'paid',failed?'RENT UNPAID':'RENT PAID');
-  sync();byId.get('rent').focus({preventScroll:true});
+  awaitingCampaign=false;
+  if(dayNotOpened(c)&&!readTourDone(()=>window.localStorage)&&!tour)tour=createTour();
+  sync();syncCoach();
+  if(tour?.active)showTour();else byId.get('rent').focus({preventScroll:true});
+}
+// Sprig's shop tour is shown in Sprig's own panel; the real object is highlighted.
+function showTour(){openObject('sprig',{focus:false,toggle:false});const key=body.querySelector('[data-tour-action=next]')||body.querySelector('[data-tour-action=skip]');key?.focus({preventScroll:true});}
+function finishTour(how){writeTourDone(()=>window.localStorage,how);tour=null;closeObject({restore:false});syncCoach();byId.get('sprig').focus({preventScroll:true});}
+function tourAction(action){
+  if(action==='start'){tour=createTour();showTour();syncCoach();return;}
+  if(!tour)return;
+  tour=tourEvent(tour,{type:action});
+  if(!tour.active){finishTour(tour.finished);return;}
+  render();syncCoach();(body.querySelector('[data-tour-action='+action+']')||body.querySelector('[data-tour-action=next]')||body.querySelector('[data-tour-action=skip]'))?.focus({preventScroll:true});
+}
+// Flipping the sign opens the day: the first customer walks up to the window.
+function openShop(){
+  if(!campaign||!shopClosedNow()||!customerController.canSwitch())return;
+  openedDay=campaign.day;
+  const card=byId.get('sign').querySelector('.open-sign');card.dataset.flip='true';setTimeout(()=>delete card.dataset.flip,700);
+  sound.play(['bell']);
+  if(tour)tour=tourEvent(tour,{type:'opened'});
+  if(active==='sign')closeObject({restore:false});
+  ready=false;sync();customerController.switchVisits(chosen().visits);syncCoach();
+  if(tour?.active&&active==='sprig')render();
 }
 function showCampaignStatus(){
   if(active!=='rent')openObject('rent',{focus:false,toggle:false});
@@ -339,9 +370,9 @@ body.addEventListener('click', event => {
     }
     if(action?.hasAttribute('data-campaign-cancel')){rentView='campaign-menu';render();title.focus({preventScroll:true});return;}
     if(action?.hasAttribute('data-campaign-confirm')){
-      const result=createCampaign(daySettings);
-      if(result.status==='ok')void enterCampaign(result.campaign,{start:true});
-      else {rentView='campaign-settings';render();setDayError('No viable opening. Try a new seed.');}
+      const result=viable(seed=>{const r=createCampaign({...daySettings,seed});if(r.status==='ok')daySettings={...daySettings,seed};return r;});
+      if(result)void enterCampaign(result.campaign,{start:true});
+      else {rentView='campaign-settings';render();setDayError('No campaign for this class code');}
       return;
     }
     if(action?.hasAttribute('data-campaign-reload')){
@@ -359,7 +390,7 @@ body.addEventListener('click', event => {
       if(result.status!=='ok'){campaignMessage=result.reason==='save-limit'?'Campaign limit reached. Leave or start new.':'No viable next day. Closed day kept.';render();title.focus({preventScroll:true});return;}
       campaign=result.campaign;shift=campaign.shift;saveCampaign();campaignMessage='';
       tutorial=createTutorial();working=null;receiptPage=0;ready=false;
-      closeObject({restore:false});sync();customerController.switchVisits(chosen().visits);byId.get('rent').focus({preventScroll:true});return;
+      closeObject({restore:false});sync();customerController.switchVisits(chosen().visits);syncCoach();byId.get('sign').focus({preventScroll:true});return;
     }
   }
   if(active==='ledger'&&campaign){
@@ -383,23 +414,17 @@ body.addEventListener('click', event => {
     rentView='generated';render();title.focus({preventScroll:true});return;
   }
   if(active==='rent'&&event.target.closest('[data-generated-back]')){rentView=rentView==='campaign-settings'?'campaign-menu':'economy';render();title.focus({preventScroll:true});return;}
-  if(active==='rent'&&['generated','campaign-settings'].includes(rentView)&&event.target.closest('[data-new-seed]')){
-    let next=freshSeed();if(next===validSeed(body.querySelector('[data-day-seed]').value))next=(next+1)>>>0;
-    body.querySelector('[data-day-seed]').value=String(next);body.querySelector('[data-day-seed]').removeAttribute('aria-invalid');setDayError();
-    body.querySelector('[data-day-seed]').focus({preventScroll:true});return;
-  }
   if(active==='rent'&&['generated','campaign-settings'].includes(rentView)&&event.target.closest('[data-start-generated]')){
-    const input=body.querySelector('[data-day-seed]'),seed=validSeed(input.value);
-    if(seed===null){setDayError('Seed: 0–4294967295');input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
-    input.removeAttribute('aria-invalid');
-    daySettings={seed,maths:body.querySelector('[data-maths-level]').value,cashLevel:body.querySelector('[data-cash-level]').value};
+    daySettings={seed:pickSeed(),maths:body.querySelector('[data-maths-level]').value,cashLevel:body.querySelector('[data-cash-level]').value};
     if(rentView==='campaign-settings'){rentView='campaign-confirm';render();title.focus({preventScroll:true});return;}
-    const result=generateDay(daySettings);
-    if(result.status!=='ok'){setDayError('Try a new seed');return;}
+    const result=viable(seed=>{const r=generateDay({...daySettings,seed});if(r.status==='ok')daySettings={...daySettings,seed};return r;});
+    if(!result){setDayError('No shop day for this class code');return;}
     chooseShift('generated',{definition:result.shift});return;
   }
   const selection=event.target.closest('[data-shift-id]');
   if(selection&&active==='rent'){chooseShift(selection.dataset.shiftId);return;}
+  const tourKey=event.target.closest('[data-tour-action]');
+  if(tourKey&&active==='sprig'){tourAction(tourKey.dataset.tourAction);return;}
   const coach=event.target.closest('[data-coach-action]');
   if(coach&&active==='sprig'){coachAction(coach.dataset.coachAction);return;}
   const ledgerKey=event.target.closest('[data-receipt]');
@@ -445,10 +470,12 @@ function guideEvent(event){
   if(active==='sprig'&&!working)render();
 }
 function syncCoach(){
-  const v=tutorialView(tutorial,currentVisit,shift.phase);
+  const tv=tourView(tour),closedNow=campaign&&shopClosedNow();
+  // During the tour (or while closed) Sprig points at real objects instead of the trade helper.
+  const v=tv?{target:tv.target,tag:tv.tag,line:tv.line}:closedNow?{target:'sign',tag:'Flip the sign',line:'The shop is closed. Flip the sign to open it.'}:tutorialView(tutorial,currentVisit,shift.phase);
   shop.dataset.tutorial=tutorial.step;
   const robot=byId.get('sprig'), tag=robot.querySelector('.coach-tag');
-  const target=v.target&&({sprig:robot,item:byId.get('item'),policy:byId.get('policy'),calculator:shop.querySelector('.calculator'),till:shop.querySelector('.register'),bell:shop.querySelector('.talk-next')}[v.target]);
+  const target=v.target&&({sprig:robot,item:byId.get('item'),policy:byId.get('policy'),calculator:shop.querySelector('.calculator'),till:shop.querySelector('.register'),clock:byId.get('clock'),shelves:shop.querySelector('.shelves'),drawer:shop.querySelector('.drawer'),rent:byId.get('rent'),trust:byId.get('trust'),ledger:byId.get('ledger'),sign:byId.get('sign'),window:shop.querySelector('.window'),bell:shop.querySelector('.talk-next')}[v.target]);
   // The pointing pose and light are visual cues, not overlays or hit targets.
   for(const el of shop.querySelectorAll('[data-coach-target]'))el.removeAttribute('data-coach-target');
   if(target)target.dataset.coachTarget='true';
@@ -477,12 +504,17 @@ function coachAction(action){
 function chooseShift(id,options={}){
   if(!customerController?.canSwitch())return;
   if(campaign){parked=campaign;campaign=null;releaseCampaignLease();}
-  shift=createShift(id,options);const next=activeShift(shift);keepsakeNews=[];
+  shift=createShift(id,options);const next=activeShift(shift);keepsakeNews=[];awaitingCampaign=false;tour=null;
   tutorial=createTutorial();working=null;receiptPage=0;ready=false;
   closeObject({restore:false});
   customerController.switchVisits(next.visits);
   byId.get('rent').focus({preventScroll:true});
 }
+// PR18A: players never see a seed; a teacher's class code (storefront Settings) makes days shared.
+function classNote(){const code=readClassCode(()=>window.localStorage);return code===null?'':'<p class="class-note" data-class-note>Class code '+code+' · same days as your class</p>';}
+const pickSeed=()=>startSeed(()=>window.localStorage,freshSeed);
+// Without a class code, an unviable random seed is silently replaced by another.
+function viable(make){const fixed=readClassCode(()=>window.localStorage)!==null;for(let i=0;i<(fixed?1:12);i++){const result=make(i===0?daySettings.seed:freshSeed());if(result.status==='ok')return result;}return null;}
 function soundControls(){
   const s=readSound(()=>window.localStorage);
   return '<p class="radio-status" data-sound-status>'+(s.on?'Sound on · '+s.volume:'Radio is quiet.')+'</p><button type="button" class="sound-switch" aria-pressed="'+s.on+'">Sound <span class="switch-state">'+(s.on?'On':'Off')+'</span></button><div class="volume-keys" role="group" aria-label="Volume">'+['quiet','medium','clear'].map(v=>'<button type="button" class="volume-key" data-volume="'+v+'" aria-pressed="'+(s.volume===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div>';
@@ -545,7 +577,12 @@ function sync(){
   const bin=byId.get('stock-compost-only'), discarded=quantityOf(compostLots(shift.lots));
   bin.querySelector('b').textContent='×'+discarded;
   bin.setAttribute('aria-label','Compost-only bin, '+discarded+' items, not for sale');
-  confirm.disabled=!ready||shift.phase!=='trading';
+  const closedNow=shopClosedNow();
+  if(closedNow)shop.dataset.shopClosed='true';else delete shop.dataset.shopClosed;
+  for(const el of [shop.querySelector('.speech'),byId.get('item'),shop.querySelector('.item-ticket'),shop.querySelector('.register')])el.inert=closedNow;
+  if(closedNow){sign.querySelector('.open-sign').textContent='CLOSED';sign.setAttribute('aria-label',campaign?'Shop closed sign, flip to open the shop':'Shop closed sign');sign.querySelector('.prop-tip').textContent=campaign?'Flip to open':'Shop closed';}
+  else sign.querySelector('.prop-tip').textContent='Check opening sign';
+  confirm.disabled=!ready||shift.phase!=='trading'||closedNow;
   price.readOnly=shift.phase!=='trading'||!ready;
   syncCoach();
 }

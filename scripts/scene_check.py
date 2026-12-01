@@ -883,20 +883,28 @@ try:
                 page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
                 generated_ready()
                 generated_menu()
-                seed=page.locator('[data-day-seed]')
+                # PR18A: players never type a seed. The same validation now guards the
+                # teacher class code in storefront Settings, which reproduces this day.
                 if kind=='simple':
-                    old=seed.input_value()
-                    page.locator('[data-new-seed]').click()
-                    assert seed.input_value()!=old
-                    seed.fill('4294967295')
+                    assert page.locator('[data-day-seed],[data-new-seed]').count()==0
+                    page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+                    page.locator('#settings').click()
+                    code=page.locator('#class-code')
+                    code.fill('4294967295');page.locator('[data-class-save]').click()
+                    assert page.evaluate("localStorage.getItem('sunpatch.classcode.v1')")=='4294967295'
                     gen_shot('long-seed')
-                    seed.fill('4294967296')
-                    page.locator('[data-start-generated]').click()
-                    assert page.locator('[data-day-error]').is_visible()
-                    assert seed.get_attribute('aria-invalid')=='true'
-                    assert page.locator('.shop').get_attribute('data-training-shift')=='practice'
+                    code.fill('4294967296');page.locator('[data-class-save]').click()
+                    assert page.locator('#class-code-note').inner_text()=='Class code: 0–4294967295'
+                    assert code.get_attribute('aria-invalid')=='true'
+                    assert page.evaluate("localStorage.getItem('sunpatch.classcode.v1')")=='4294967295'
                     gen_shot('invalid-seed')
-                seed.fill(str(day['seed']))
+                    page.locator('[data-class-clear]').click()
+                    page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
+                    generated_ready()
+                    generated_menu()
+                page.evaluate("(c)=>localStorage.setItem('sunpatch.classcode.v1',String(c))",day['seed'])
+                page.reload();generated_ready();generated_menu()
+                assert page.locator('[data-class-note]').inner_text().startswith('Class code '+str(day['seed']))
                 page.locator('[data-maths-level]').select_option(day['maths'])
                 page.locator('[data-cash-level]').select_option(day['cashLevel'])
                 gen_shot(kind+'-menu')
@@ -973,7 +981,7 @@ try:
                 page.goto(f"http://127.0.0.1:{server.server_port}/shop.html")
                 generated_ready()
                 generated_menu()
-                page.locator('[data-day-seed]').fill(str(day['seed']))
+                page.evaluate("(c)=>localStorage.setItem('sunpatch.classcode.v1',String(c))",day['seed'])
                 page.locator('[data-maths-level]').select_option(day['maths'])
                 page.locator('[data-cash-level]').select_option(day['cashLevel'])
                 page.locator('[data-start-generated]').press('Enter')
@@ -1094,6 +1102,7 @@ try:
             assert page.locator('.stock-tag').all_inner_texts()==opening_stock
             assert page.locator('#item-name').inner_text()==day['visits'][0]['item']['name']
             community_shot('replay')
+            page.evaluate("localStorage.removeItem('sunpatch.classcode.v1')")
             print(f"PASS community corrected and trust-failure generated journeys {width}x{height}")
 
         from storefront_check import run_storefront
@@ -1106,6 +1115,8 @@ try:
         run_polish(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money)
         if (1366,768) in SIZES:
             run_audit_sizes(browser,f"http://127.0.0.1:{server.server_port}/",OUT)
+        from onboarding_check import run_onboarding
+        run_onboarding(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money)
 
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.
@@ -1213,8 +1224,7 @@ try:
         touch.locator('[data-economy-menu]').tap()
         touch.locator('[data-generated-menu]').tap()
         first=generated_cases[0]['day']
-        touch.locator('[data-day-seed]').tap()
-        touch.locator('[data-day-seed]').fill(str(first['seed']))
+        touch.evaluate("(c)=>localStorage.setItem('sunpatch.classcode.v1',String(c))",first['seed'])
         touch.locator('[data-maths-level]').select_option(first['maths'])
         touch.locator('[data-cash-level]').select_option(first['cashLevel'])
         touch.locator('[data-start-generated]').tap()

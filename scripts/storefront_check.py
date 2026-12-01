@@ -1,8 +1,10 @@
 """PR15 real storefront journeys; run inside each inherited viewport shard."""
 from urllib.parse import urljoin
+from onboarding_setup import class_code,skip_tour,open_day
 def run_storefront(browser,url,sizes,out):
     for w,h in sizes:
         ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=w==844,reduced_motion='reduce')
+        skip_tour(ctx)
         p=ctx.new_page()
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
@@ -42,7 +44,7 @@ def run_storefront(browser,url,sizes,out):
         click('#new');p.locator('[data-start-generated]').wait_for();shot('setup')
         click('[data-start-generated]');p.locator('[data-campaign-confirm]').wait_for();shot('confirmation')
         click('[data-campaign-cancel]');assert saved() is None
-        back();click('#new');p.locator('[data-day-seed]').fill('41');click('[data-start-generated]');click('[data-campaign-confirm]')
+        back();class_code(p,41);click('#new');click('[data-start-generated]');click('[data-campaign-confirm]')
         p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         raw=saved();assert raw
         assert p.evaluate("JSON.parse(localStorage.getItem('sunpatch.campaign.v1')).settings.seed")==41
@@ -51,6 +53,11 @@ def run_storefront(browser,url,sizes,out):
         click('#progress');shot('album');p.keyboard.press('Escape')
         click('#continue');p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
         assert saved()==raw;shot('resumed')
+        # PR18A: a closed day leaves via Sprig; the open shop's sign keeps its exit.
+        click('[data-preview=sprig]');p.locator('.coach-note [data-storefront]').wait_for()
+        click('.coach-note [data-storefront]');p.locator('#continue').wait_for();assert saved()==raw
+        click('#continue');p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'")
+        open_day(p,tap=w==844);assert saved()==raw
         click('[data-preview=sign]');p.locator('[data-storefront]').wait_for();shot('return-sign')
         click('[data-storefront]');p.locator('#continue').wait_for();assert saved()==raw;shot('returned')
         p.go_back();p.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='ok'");assert saved()==raw
@@ -62,18 +69,19 @@ def run_storefront(browser,url,sizes,out):
         other.goto(home);other.locator('#continue').click()
         other.wait_for_function("document.querySelector('.shop')?.dataset.campaignSave==='conflict'")
         assert saved()==raw
-        other.locator('[data-preview=sign]').click()
+        # The resumed day has not opened yet, so leave through Sprig's closed-shop exit.
+        other.locator('[data-preview=sprig]').click()
         other.once('dialog',lambda d:d.dismiss())
-        other.locator('[data-storefront]').click()
+        other.locator('.coach-note [data-storefront]').click()
         assert 'shop.html' in other.url and saved()==raw
         other.once('dialog',lambda d:d.accept())
-        other.locator('[data-storefront]').click()
+        other.locator('.coach-note [data-storefront]').click()
         other.locator('#continue').wait_for()
         assert saved()==raw
         other.close()
         back()
         # Explicit replacement with a different deterministic seed.
-        click('#new');p.locator('[data-day-seed]').fill('42');click('[data-start-generated]')
+        class_code(p,42);click('#new');click('[data-start-generated]')
         assert saved()==raw
         assert 'replaces' in p.locator('.campaign-slip').inner_text()
         shot('replacement-confirmation')
@@ -122,16 +130,18 @@ def run_storefront(browser,url,sizes,out):
         ctx.close()
         for unavailable in (False,True):
             isolated=browser.new_context(viewport={'width':w,'height':h},reduced_motion='reduce')
+            skip_tour(isolated)
             q=isolated.new_page()
             q.add_init_script("Storage.prototype.getItem=function(){throw new DOMException('blocked','SecurityError')}" if unavailable else "Storage.prototype.setItem=function(){throw new DOMException('quota','QuotaExceededError')}")
             q.goto(home)
             assert q.locator('#continue').is_disabled()
             assert ('Storage unavailable' if unavailable else 'No saved campaign') in q.locator('#slot-status').inner_text()
-            q.locator('#new').click();q.locator('[data-day-seed]').fill('42')
+            q.locator('#new').click()  # storage cannot hold a class code here; the seed is random
             q.locator('[data-start-generated]').click();q.locator('[data-campaign-confirm]').click()
             expected='unavailable' if unavailable else 'unsaved'
             q.wait_for_function("(s)=>document.querySelector('.shop')?.dataset.campaignSave===s",arg=expected)
             if not unavailable:assert q.evaluate("localStorage.getItem('sunpatch.campaign.v1')") is None
+            open_day(q)
             q.locator('[data-preview=sign]').click()
             q.screenshot(path=str(out/f'{w}x{h}-storefront-{expected}-sign.png'),animations='disabled')
             q.once('dialog',lambda d:d.dismiss());q.locator('[data-storefront]').click()
