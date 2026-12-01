@@ -70,6 +70,10 @@ jobs:
       - run: python -m pip install playwright==1.51.0 pillow
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/scene_check.py
+      # The checklist writes CHECKLIST.md into artifacts/scene, so it must run before the upload.
+      - name: Screenshot checklist (every expected capture present)
+        id: checklist
+        run: python scripts/capture_checklist.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,8 +83,6 @@ jobs:
       - name: Read-only graphical evidence from the captured PNGs
         if: always()
         run: python scripts/review_screenshots.py
-      - name: Screenshot checklist (every expected capture present)
-        run: python scripts/capture_checklist.py
 
   browser-sound:
     # PR17: every inherited and new journey again with sound switched on.
