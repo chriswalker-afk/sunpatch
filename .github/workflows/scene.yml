@@ -15,6 +15,25 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      # PR18: independent maths oracle on every PR (64-seed sweep); full sweep in qa-sweep.yml.
+      - run: node scripts/qa_export.mjs --seeds 64 --campaign-seeds 16 --days 5 --out artifacts/qa
+      - run: python3 -I scripts/maths_oracle.py artifacts/qa
+      - run: python3 -I scripts/answer_key.py artifacts/qa
+      - name: Answer key PDF for owner review
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-gpu --no-pdf-header-footer --print-to-pdf="$PWD/artifacts/qa/answer-key.pdf" "file://$PWD/artifacts/qa/answer-key.html"
+          test -s artifacts/qa/answer-key.pdf
+      - run: python3 -I scripts/sweep_summary.py artifacts/qa >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sunpatch-qa-answer-key
+          path: |
+            artifacts/qa/answer-key.pdf
+            artifacts/qa/answer-key.html
+            artifacts/qa/oracle-report.json
+            artifacts/qa/sweep-summary.json
+          if-no-files-found: warn
   build:
     runs-on: ubuntu-24.04
     steps:
@@ -51,6 +70,10 @@ jobs:
       - run: python -m pip install playwright==1.51.0 pillow
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/scene_check.py
+      # The checklist writes CHECKLIST.md into artifacts/scene, so it must run before the upload.
+      - name: Screenshot checklist (every expected capture present)
+        id: checklist
+        run: python scripts/capture_checklist.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

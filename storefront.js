@@ -6,6 +6,7 @@ import {localProgressStore,PROGRESS_KEY,KEEPSAKES,SLOT_NAMES,equip,starText,star
 import {readSound,writeSound,createSoundPlayer,SOUND_KEY} from './sound.js';
 import {localCompletions,COMPLETIONS_KEY} from './completions.js';
 import {readClassCode,writeClassCode,clearClassCode,parseClassCode,resetTour} from './onboarding.js';
+import {VERSION_LABEL} from './version.js';
 import {applyKeepsakes,sprigHref,windowPlantHrefs,keepsakeArt,hasNewKeepsake,clearNewKeepsake} from './keepsakes.js';
 const $=id=>document.getElementById(id),storage=()=>window.localStorage,store=localCampaignStore(storage),progressStore=localProgressStore(storage),panel=$('panel'),body=$('panel-body');
 const sound=createSoundPlayer({storage}),completions=localCompletions(storage);
@@ -99,7 +100,8 @@ $('settings').onclick=()=>open('settings','Workshop radio',()=>{
     status.textContent=s.on?'Sound on · '+s.volume:'Radio is quiet.';soundButton.textContent='Sound: '+(s.on?'On':'Off');soundButton.setAttribute('aria-pressed',String(s.on));
     for(const k of volumes.children)k.setAttribute('aria-pressed',String(k.dataset.volume===s.volume));
     b.textContent='Reduce motion: '+(v==='reduced'?'On':'System');b.setAttribute('aria-pressed',String(v==='reduced'));syncSound();}
-  details.append(status,soundButton,volumes,b);draw();
+  const version=document.createElement('small');version.className='version';version.textContent=VERSION_LABEL;
+  details.append(status,soundButton,volumes,b,version);draw();
   // PR18A: teachers can share a class code so a class gets the same campaign and shop days.
   const teacher=document.createElement('form');teacher.className='class-code';teacher.noValidate=true;
   const label=document.createElement('label'),input=document.createElement('input'),save=button('Save code',()=>{}),clear=button('Clear',()=>{}),note=document.createElement('p');

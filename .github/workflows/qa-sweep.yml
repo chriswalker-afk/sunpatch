@@ -1,0 +1,58 @@
+name: QA sweep
+# PR18 decision 2: the full seed/economy sweep with the independent maths oracle.
+# Runs on demand, and on a pull request labelled "qa-sweep" (the final candidate).
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: Standalone generated-day seeds (x 4 settings)
+        default: '2048'
+      campaign_seeds:
+        description: Campaign seeds (x 4 settings)
+        default: '512'
+      days:
+        description: Days per campaign
+        default: '10'
+  pull_request:
+    types: [labeled, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  sweep:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'qa-sweep')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SEEDS: ${{ inputs.seeds || '2048' }}
+      CAMPAIGN_SEEDS: ${{ inputs.campaign_seeds || '512' }}
+      DAYS: ${{ inputs.days || '10' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Play every authored, generated and campaign day
+        run: |
+          start=$(date +%s)
+          node --max-old-space-size=4096 scripts/qa_export.mjs --seeds "$SEEDS" --campaign-seeds "$CAMPAIGN_SEEDS" --days "$DAYS" --out artifacts/qa
+          echo "SWEEP_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+      - name: Independent maths oracle
+        run: python -I scripts/maths_oracle.py artifacts/qa
+      - name: Summary
+        if: always()
+        run: |
+          python -I scripts/sweep_summary.py artifacts/qa >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Sweep duration: ${SWEEP_SECONDS:-?} s" >> "$GITHUB_STEP_SUMMARY"
+          python -I scripts/sweep_summary.py artifacts/qa | head -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sunpatch-qa-sweep
+          path: |
+            artifacts/qa/sweep-summary.json
+            artifacts/qa/oracle-report.json
+          if-no-files-found: warn

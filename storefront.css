@@ -5,7 +5,7 @@ body{overflow:hidden}
 h1{position:absolute;top:8%;left:26%;width:48%;margin:0;text-align:center;background:linear-gradient(#fff4d6,#e9d4a7);border:5px solid #886347;border-radius:12px;padding:.35em;font:bold clamp(26px,4.7vw,64px) Georgia,serif;color:#345745;box-shadow:0 5px #624b32,inset 0 0 0 2px #f9e9c3}
 h1 small{display:block;font:600 clamp(13px,1.6vw,22px) system-ui}
 .canopy{position:absolute;top:0;left:24%;width:52%;height:7%;background:repeating-linear-gradient(0deg,transparent 0 46%,#a9bcae 46% 49%,transparent 49% 100%),repeating-linear-gradient(90deg,#395761 0 12%,#afc0ad 12% 13%);border:4px solid #645749;transform:skew(-12deg)}
-button{font:inherit;font-weight:700;cursor:pointer;color:#302b20;border:2px solid #644c35;border-radius:8px;min-height:44px;background:#fff1ce;box-shadow:0 4px #624c35}
+button{-webkit-tap-highlight-color:transparent;font:inherit;font-weight:700;cursor:pointer;color:#302b20;border:2px solid #644c35;border-radius:8px;min-height:44px;background:#fff1ce;box-shadow:0 4px #624c35}
 button:focus-visible{outline:4px solid #173f58;outline-offset:4px}
 button:disabled{cursor:default;opacity:.85}
 .door{position:absolute;left:43%;top:32%;height:48%;width:20%;border:7px solid #614932;border-radius:42% 42% 3px 3px;background:repeating-linear-gradient(90deg,transparent 0 23%,#52765a 23% 24%,transparent 24% 25%),linear-gradient(90deg,#759778,#a6b998 46%,#55785e 48%,#91aa85);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:10px;box-shadow:inset 0 0 0 3px #a6b696,0 4px #624c35}
@@ -121,3 +121,20 @@ p{margin:7px 0}.album-metrics{gap:4px;margin:6px 0}.album-metrics div{padding:4p
 .replay-tour{display:block;margin:6px 0 0 auto;padding:6px 14px}
 @media(max-height:450px){.radio-controls{padding:2px 0}.class-code{margin-top:4px;padding-top:4px;gap:2px;grid-template-columns:auto minmax(0,1fr);align-items:center}.class-code label{grid-column:1}.class-row{grid-column:2}.class-code p{grid-column:1/-1}}
 @media(max-height:450px){.class-code p{font-size:14px}}
+/* PR18 version line (decision 5). */
+.radio-controls .version{font-size:.85em;color:#5c4b33;text-align:right}
+/* PR18 decision 6: very large screens keep the 1920x1080 label-to-art proportion
+   instead of stopping at the fixed maximum sizes. */
+@media(min-width:2000px) and (min-height:1200px){
+h1{font-size:3.33vw}h1 small{font-size:1.146vw}
+.door span{font-size:1.667vw}.door small{font-size:1.2vw}
+.key span,.shelf button span{font-size:1.302vw}
+.album-new{font-size:.94vw}
+dialog{width:48vw;font-size:1.146vw;padding:.6vw .95vw;border-width:.26vw}h2{font-size:1.77vw}
+#panel-art{width:3.33vw;height:2.86vw}
+dialog button{min-height:2.3vw;padding:.35em .6em}#close{min-width:2.3vw;font-size:1.25vw}
+.radio-controls svg{width:9.4vw;height:4.4vw}.keepsake-grid svg{height:5vw}.guide-steps svg{width:3.33vw;height:2.4vw}.guide-steps li{min-height:2.5vw}
+}
+/* PR18: our own pressed state instead of the browser's grey touch highlight (which drew over dialogs). */
+button:active:not(:disabled){filter:brightness(.94)}
+.shelf button:active:not(:disabled) svg,.key:active svg{transform:translateY(1px)}

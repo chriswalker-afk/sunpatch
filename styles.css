@@ -627,6 +627,7 @@
 .day-levels{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
 .generated-slip .day-levels label{gap:2px}
 }
+<<<<<<< HEAD
 /* PR18A: the class-code note replaces the seed row (teachers set the code in storefront Settings). */
 .generated-slip .class-note{margin:0;font:650 14px/1.2 system-ui,sans-serif;color:#3f5a45;background:#eef3d9;border:1px dashed #6f8a5c;border-radius:4px;padding:2px 6px}
 @media(min-height:700px){.generated-slip .class-note{font-size:16px}}
@@ -643,3 +644,8 @@
 .shop[data-shop-closed] .receipt>*{visibility:hidden!important}
 .shop[data-shop-closed] .receipt{position:relative}
 .shop[data-shop-closed] .receipt::after{content:'Closed';position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(14px,1.2vw,18px) system-ui;letter-spacing:.12em;color:#6b5236}
+=======
+/* PR18 version line (decision 5): quiet, live text; hidden where the compact radio has no room. */
+.radio-settings .version{grid-column:1/-1;font:600 14px system-ui,sans-serif;color:#5c4b33;text-align:right}
+@media(max-height:699px){.radio-settings .version{display:none}}
+>>>>>>> 34000ab (PR18: final QA tooling, release identity and large-screen storefront)
