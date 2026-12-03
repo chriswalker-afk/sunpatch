@@ -2,6 +2,11 @@
 
 Sunpatch is a static, single-screen solarpunk community shop for practising percentages. Milestone IDs (PR00–PR18) are not GitHub pull-request numbers; each milestone's brief is in `docs/`.
 
+## Unreleased — fixes after 1.0.0
+
+- **Object hints always on top:** hints are drawn in one layer above the whole scene and placed to stay on screen beside their object, so the shelf, price guide, sign, speech bubble and other objects can no longer paint over or clip them. When one object has keyboard focus and the pointer is over another, the pointed-at hint shows.
+- **Restored styles lost in 1.0.0:** leftover merge-conflict lines in `styles.css` made browsers drop the class-code note style on planning slips and the radio version-line style. Removed, with a test that fails if conflict markers reach any tracked file.
+
 ## 1.0.0 — release candidate (PR18 Final QA)
 
 First complete release.

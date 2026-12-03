@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {execFileSync} from 'node:child_process';
 import {VERSION,VERSION_LABEL} from '../version.js';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 test('release identity agrees across package, changelog and the visible version line',()=>{
@@ -14,4 +14,11 @@ test('QA artifacts are never published to the site',()=>{
 test('the screenshot checklist is written before the artifact upload',()=>{
   const wf=read('.github/workflows/scene.yml'),browser=wf.slice(wf.indexOf('  browser:'),wf.indexOf('  browser-sound:'));
   assert.ok(browser.indexOf('capture_checklist.py')>0&&browser.indexOf('capture_checklist.py')<browser.indexOf('upload-artifact'),'CHECKLIST.md must be in the screenshot artifact');
+});
+test('no tracked source file carries git conflict markers',()=>{
+  // A marker line in CSS silently drops the rule after it (the 1.0.0 class-note and version-line styles were lost this way).
+  const files=execFileSync('git',['ls-files'],{cwd:new URL('..',import.meta.url),encoding:'utf8'}).split('\n').filter(f=>/\.(css|js|mjs|html|py|md|yml|json|txt)$/.test(f));
+  assert.ok(files.includes('styles.css'));
+  const bad=files.filter(f=>/^(<{7}|={7}|>{7})( |$)/m.test(read(f)));
+  assert.deepEqual(bad,[]);
 });

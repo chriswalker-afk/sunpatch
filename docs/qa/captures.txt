@@ -150,6 +150,11 @@ generated-successive-record
 generated-successive-replay
 generated-successive-return
 generated-successive-successive
+hint-clock
+hint-ledger
+hint-policy
+hint-radio
+hint-sign
 inventory-carrot-fresh
 inventory-carrot-organic
 inventory-compost-only

@@ -627,7 +627,6 @@
 .day-levels{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
 .generated-slip .day-levels label{gap:2px}
 }
-<<<<<<< HEAD
 /* PR18A: the class-code note replaces the seed row (teachers set the code in storefront Settings). */
 .generated-slip .class-note{margin:0;font:650 14px/1.2 system-ui,sans-serif;color:#3f5a45;background:#eef3d9;border:1px dashed #6f8a5c;border-radius:4px;padding:2px 6px}
 @media(min-height:700px){.generated-slip .class-note{font-size:16px}}
@@ -644,8 +643,12 @@
 .shop[data-shop-closed] .receipt>*{visibility:hidden!important}
 .shop[data-shop-closed] .receipt{position:relative}
 .shop[data-shop-closed] .receipt::after{content:'Closed';position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(14px,1.2vw,18px) system-ui;letter-spacing:.12em;color:#6b5236}
-=======
 /* PR18 version line (decision 5): quiet, live text; hidden where the compact radio has no room. */
 .radio-settings .version{grid-column:1/-1;font:600 14px system-ui,sans-serif;color:#5c4b33;text-align:right}
 @media(max-height:699px){.radio-settings .version{display:none}}
->>>>>>> 34000ab (PR18: final QA tooling, release identity and large-screen storefront)
+/* Object hints render in #scene-hint above the whole scene; the in-object .prop-tip
+   keeps its show/hide rules and accessible text but is no longer painted. */
+.shop[data-hint-layer] .prop-tip{clip-path:inset(50%)}
+.scene-hint{position:fixed;z-index:40;pointer-events:none;padding:.45em .65em;background:#352d26;color:#fff5df;box-shadow:0 3px 9px #241d2260;border:1px solid #e1bd7c;border-radius:6px;font:500 13px/1.25 system-ui,sans-serif;min-width:115px;width:max-content;max-width:190px;text-align:center}
+.scene-hint[hidden]{display:none}
+@media(min-height:700px){.scene-hint{font-size:14px}}

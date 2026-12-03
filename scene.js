@@ -299,6 +299,37 @@ for (const trigger of triggers) {
   trigger.addEventListener('click', () => openObject(trigger.dataset.preview));
 }
 byId.get('sign').addEventListener('click',event=>{if(campaign&&shopClosedNow()){event.stopImmediatePropagation();openShop();}},true);
+// Object hints are drawn in one top-level layer so neighbouring objects and their
+// containers can never paint over or clip them. Each object's own .prop-tip still
+// decides when a hint shows (hover, keyboard focus, quiet focus, open object) and
+// remains its accessible description; this layer only mirrors the visible one.
+const sceneHint=document.getElementById('scene-hint');
+let hintFrame=0;
+function placeHint(){
+  hintFrame=0;
+  // Several can be showing at once (keyboard focus on one object, pointer over another):
+  // the object under the pointer wins, as the most recent thing the player reached for.
+  const shown=[...shop.querySelectorAll('.prop .prop-tip')].filter(t=>{const cs=getComputedStyle(t);return cs.visibility==='visible'&&+cs.opacity>0&&!t.closest('[inert]');});
+  const tip=shown.find(t=>t.closest('.prop').matches(':hover'))||shown[0];
+  if(!tip){if(!sceneHint.hidden)sceneHint.hidden=true;delete sceneHint.dataset.for;return;}
+  const owner=tip.closest('.prop'),r=owner.getBoundingClientRect();
+  if(sceneHint.textContent!==tip.textContent)sceneHint.textContent=tip.textContent;
+  sceneHint.dataset.for=owner.dataset.preview||'';sceneHint.hidden=false;
+  const w=sceneHint.offsetWidth,h=sceneHint.offsetHeight,gap=6,edge=4;
+  // Prefer above the object, then below, then beside it; always inside the window.
+  let top=r.top-h-gap;
+  if(top<edge)top=r.bottom+gap;
+  if(top+h>innerHeight-edge)top=Math.max(edge,Math.min(innerHeight-h-edge,r.top+(r.height-h)/2));
+  let left=r.left+(r.width-w)/2;
+  if(top<r.bottom&&top+h>r.top)left=r.right+gap+w<=innerWidth-edge?r.right+gap:r.left-gap-w;
+  left=Math.max(edge,Math.min(innerWidth-w-edge,left));
+  sceneHint.style.left=Math.round(left)+'px';sceneHint.style.top=Math.round(top)+'px';
+}
+const refreshHint=()=>{if(!hintFrame)hintFrame=requestAnimationFrame(placeHint);};
+for(const type of ['pointerover','pointerout','focusin','focusout','keydown','click'])document.addEventListener(type,refreshHint,true);
+window.addEventListener('resize',refreshHint);
+new MutationObserver(list=>{if(list.some(m=>!sceneHint.contains(m.target)))refreshHint();}).observe(shop,{subtree:true,attributes:true,attributeFilter:['data-active','data-quiet-focus','aria-expanded','inert','hidden'],characterData:true,childList:true});
+shop.dataset.hintLayer='on';
 closeKey.addEventListener('click', () => closeObject());
 pageTurn.addEventListener('click',()=>{if(active==='rent'&&rentView==='shifts')shiftPage=1-shiftPage;else if(active==='ledger'&&chosen().economy)ledgerView=ledgerView==='accounts'?'receipts':campaign&&ledgerView==='receipts'?'history':campaign&&ledgerView==='history'?'archive':'accounts';else return;render();pageTurn.focus({preventScroll:true});});
 function setDayError(message=''){
