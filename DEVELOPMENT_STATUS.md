@@ -1,6 +1,6 @@
 # Sunpatch — development status
 
-**Checkpoint:** 2026-11-30 (Asia/Brunei), after the v1.0.0 release (PR18 merge) and production verification. Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
+**Checkpoint:** 2026-12-03 (Asia/Brunei), after the post-1.0.0 hint-stacking fix (#24) reached production. Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
 
 ## Last accepted gameplay milestone: PR11 — Shop economy
 
@@ -106,6 +106,21 @@ PR #16 merged at 5dfcb90e47200219296a73621897bbcf5c3c86a2. Exact main run [46340
     
     0 page errors and 0 HTTP errors.
 - **Release tag:** `v1.0.0` (annotated, on `00e6dfe`) was created locally. Pushing tags is blocked by the session proxy, so the owner pushes it, or creates the release in GitHub's Releases UI on `00e6dfe`.
+
+## Post-1.0.0 fix — object hints drawn above the scene (#24)
+
+- [GitHub PR #24](https://github.com/chriswalker-afk/sunpatch/pull/24) merged at `a00ece3657369d4b2d1997d994de337809abdb9c` (tested head `40ac9a2…` onto unchanged base `00e6dfe…`). Owner report: help panels (object hints) appeared behind scene elements.
+- **What changed:**
+  - One top-level `#scene-hint` layer shows the current object hint above the whole scene, placed beside its object and inside the viewport. Each `.prop-tip` still controls when the hint shows and remains its accessible text. The pointer wins over keyboard focus.
+  - Removed git conflict markers that the PR18 rebase left in `styles.css`. They had made 1.0.0 drop the class-code note and radio version-line styles. A unit test now fails on conflict markers in any tracked file.
+  - New browser journey `scripts/hint_check.py`: 33 hints per size, hover and focus.
+- **Evidence:**
+  - exact-head [run 47021783040](https://github.com/chriswalker-afk/sunpatch/actions/runs/47021783040), 12/12 jobs; 113 unit tests;
+  - [acceptance checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/24#issuecomment-7365905317): PASS at all five sizes;
+  - main [run 47023944315](https://github.com/chriswalker-afk/sunpatch/actions/runs/47023944315), attempt 2 (attempt 1's 1280x720 job hung in browser install and was cancelled and re-run with owner approval), plus deploy;
+  - 34/34 live checksums; hint check passed against the live site; [production checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/24#issuecomment-7366766719).
+- **Version:** still 1.0.0 (owner: no bump). CHANGELOG lists the fix under "Unreleased". If a 1.0.1 is wanted, the owner says so.
+- **CI follow-up:** [PR #25](https://github.com/chriswalker-afk/sunpatch/pull/25) adds a 20-minute `timeout-minutes` to both browser jobs (awaiting owner merge).
 
 ## Maintenance
 
