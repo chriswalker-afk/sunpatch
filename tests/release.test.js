@@ -22,3 +22,8 @@ test('no tracked source file carries git conflict markers',()=>{
   const bad=files.filter(f=>/^(<{7}|={7}|>{7})( |$)/m.test(read(f)));
   assert.deepEqual(bad,[]);
 });
+test('browser QA jobs are time-limited so a stuck runner cannot hold the deploy',()=>{
+  const wf=read('.github/workflows/scene.yml');
+  for(const [from,to] of [['  browser:','  browser-sound:'],['  browser-sound:','  deploy:']])
+    assert.match(wf.slice(wf.indexOf(from),wf.indexOf(to)),/\n    timeout-minutes: 20\n/,from);
+});
