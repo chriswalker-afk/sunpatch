@@ -1119,6 +1119,8 @@ try:
         run_onboarding(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT,generated_answer,gen_money)
         from final_check import run_final
         run_final(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT)
+        from hint_check import run_hints
+        run_hints(browser,f"http://127.0.0.1:{server.server_port}/",SIZES,OUT)
 
         # Full animation path (not reduced-motion): allow the actual arrival, handoff,
         # departure, and resize cancellation to run after a real settlement.

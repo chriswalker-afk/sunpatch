@@ -29,9 +29,11 @@ MIN_FONT="""(groups)=>{const r={};for(const [g,sel] of Object.entries(groups)){l
 TASK_GEOMETRY="""()=>Object.fromEntries(['.calculator','.register','.keys','.calc-screen','#price','.confirm','.talk-next','.item-ticket','[data-preview=trust]','[data-preview=sprig]'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [s,[r.x,r.y,r.width,r.height].map(n=>Math.round(n))];}))"""
 SELECT_FIT="""()=>[...document.querySelectorAll('select')].filter(s=>s.getBoundingClientRect().width).filter(s=>{const cs=getComputedStyle(s),c=document.createElement('canvas').getContext('2d');c.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
  const need=Math.max(...[...s.options].map(o=>c.measureText(o.text).width))+parseFloat(cs.paddingLeft)+(cs.appearance==='none'?parseFloat(cs.paddingRight):22);return need>s.clientWidth+.5}).map(s=>s.outerHTML.slice(0,60))"""
-TIP_OVERLAP="""()=>{const tips=[...document.querySelectorAll('.prop-tip')].filter(t=>getComputedStyle(t).visibility==='visible'&&+getComputedStyle(t).opacity>0);
+TIP_OVERLAP="""()=>{const layer=document.getElementById('scene-hint');
+ const tips=layer&&document.querySelector('.shop[data-hint-layer]')?(layer.hidden?[]:[[layer,document.querySelector(`.prop[data-preview="${layer.dataset.for}"]`)]])
+  :[...document.querySelectorAll('.prop-tip')].filter(t=>getComputedStyle(t).visibility==='visible'&&+getComputedStyle(t).opacity>0).map(t=>[t,t.closest('.prop')]);
  const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
- return tips.flatMap(t=>{const r=t.getBoundingClientRect(),own=t.closest('.prop');return [...document.querySelectorAll('.prop')].filter(p=>p!==own&&hit(r,p.getBoundingClientRect())).map(p=>own.dataset.preview+' tip covers '+p.dataset.preview);});}"""
+ return tips.flatMap(([t,own])=>{const r=t.getBoundingClientRect();return [...document.querySelectorAll('.prop')].filter(p=>p!==own&&hit(r,p.getBoundingClientRect())).map(p=>own?.dataset.preview+' tip covers '+p.dataset.preview);});}"""
 
 def run_polish(browser,url,sizes,out,answer,money):
     new_context=getattr(browser,'_plain_new_context',browser.new_context)
@@ -133,7 +135,9 @@ def run_polish(browser,url,sizes,out,answer,money):
         # Keyboard focus still shows the hint for the focused object.
         p.locator('#price').focus();p.keyboard.press('Shift+Tab')
         focused=p.evaluate("document.activeElement.closest('.prop')?.dataset.preview||''")
-        if focused:assert p.evaluate("getComputedStyle(document.activeElement.closest('.prop').querySelector('.prop-tip')||document.body).visibility")=='visible'
+        if focused:
+            assert p.evaluate("getComputedStyle(document.activeElement.closest('.prop').querySelector('.prop-tip')||document.body).visibility")=='visible'
+            p.wait_for_function("(id)=>!document.getElementById('scene-hint').hidden&&document.getElementById('scene-hint').dataset.for===id",arg=focused)
         # --- Carried note 2: campaign and planning slips (text, targets, fit) ---
         def slip(name):
             assert p.locator('#object-workbench').evaluate("(n)=>[n,...n.querySelectorAll('*:not(.sr-only)')].every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"),(w,h,name,'slip overflow')
