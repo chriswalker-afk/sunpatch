@@ -51,6 +51,8 @@ jobs:
   browser:
     name: browser (${{ matrix.viewport }})
     runs-on: ubuntu-24.04
+    # A stuck setup step (e.g. browser install) fails fast instead of holding the deploy for GitHub's 6-hour default.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -88,6 +90,8 @@ jobs:
     # PR17: every inherited and new journey again with sound switched on.
     name: browser sound-on (${{ matrix.viewport }})
     runs-on: ubuntu-24.04
+    # A stuck setup step (e.g. browser install) fails fast instead of holding the deploy for GitHub's 6-hour default.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
