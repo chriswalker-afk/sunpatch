@@ -27,3 +27,11 @@ test('browser QA jobs are time-limited so a stuck runner cannot hold the deploy'
   for(const [from,to] of [['  browser:','  browser-sound:'],['  browser-sound:','  deploy:']])
     assert.match(wf.slice(wf.indexOf(from),wf.indexOf(to)),/\n    timeout-minutes: 20\n/,from);
 });
+test('CI browser install has a short per-try limit and one retry',()=>{
+  const wf=read('.github/workflows/scene.yml'),sh=read('scripts/ci_install_browser.sh');
+  assert.equal(wf.split('run: bash scripts/ci_install_browser.sh').length-1,2,'both browser jobs use the retrying install');
+  assert.ok(!wf.includes('run: python -m playwright install'),'no unguarded install step');
+  assert.match(sh,/for attempt in 1 2/);
+  assert.match(sh,/timeout --kill-after=20s 6m python -m playwright install --with-deps chromium/);
+  assert.ok(!read('scripts/build.py').includes('ci_install_browser'),'CI script is not published');
+});
