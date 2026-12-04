@@ -1,6 +1,6 @@
 # Sunpatch — development status
 
-**Checkpoint:** 2026-12-03 (Asia/Brunei), after the post-1.0.0 hint-stacking fix (#24) reached production. Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
+**Checkpoint:** 2026-12-04 (Asia/Brunei), after the post-1.0.0 hint-stacking fix (#24) and the CI reliability follow-ups (#25, #26, #28). Recorded observations, not a guarantee of current repository state. Verify live refs and the latest PR checkpoint on resumption. Follow [AGENTS.md](AGENTS.md), [acceptance gates](docs/ACCEPTANCE.md) and [handover procedure](docs/HANDOVER.md).
 
 ## Last accepted gameplay milestone: PR11 — Shop economy
 
@@ -105,7 +105,7 @@ PR #16 merged at 5dfcb90e47200219296a73621897bbcf5c3c86a2. Exact main run [46340
     - the below-minimum prompt.
     
     0 page errors and 0 HTTP errors.
-- **Release tag:** `v1.0.0` (annotated, on `00e6dfe`) was created locally. Pushing tags is blocked by the session proxy, so the owner pushes it, or creates the release in GitHub's Releases UI on `00e6dfe`.
+- **Release tag:** none on GitHub. An annotated `v1.0.0` on `00e6dfe` was made locally but could not be pushed (the session proxy blocks tag pushes); the owner decided on 2026-12-04 not to pursue the tag.
 
 ## Post-1.0.0 fix — object hints drawn above the scene (#24)
 
@@ -120,7 +120,19 @@ PR #16 merged at 5dfcb90e47200219296a73621897bbcf5c3c86a2. Exact main run [46340
   - main [run 47023944315](https://github.com/chriswalker-afk/sunpatch/actions/runs/47023944315), attempt 2 (attempt 1's 1280x720 job hung in browser install and was cancelled and re-run with owner approval), plus deploy;
   - 34/34 live checksums; hint check passed against the live site; [production checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/24#issuecomment-7366766719).
 - **Version:** still 1.0.0 (owner: no bump). CHANGELOG lists the fix under "Unreleased". If a 1.0.1 is wanted, the owner says so.
-- **CI follow-up:** [PR #25](https://github.com/chriswalker-afk/sunpatch/pull/25) adds a 20-minute `timeout-minutes` to both browser jobs (awaiting owner merge).
+
+## CI reliability — browser installs (#25, #26, #28)
+
+- **Problem:** the browser jobs install Chromium's system packages, mostly fonts the screenshots depend on, from the runner's Ubuntu mirror. That mirror sometimes slows to about 60–100 KB/s or stops answering. On 2026-12-03/04 this stalled jobs on main before any test ran and held up the Pages deploy.
+- [PR #25](https://github.com/chriswalker-afk/sunpatch/pull/25) merged at `5160c8e…` (tested head `0e68e5f…`): `timeout-minutes: 20` on both browser jobs, so a stuck job fails instead of waiting up to 6 hours. Main [run 47029822061](https://github.com/chriswalker-afk/sunpatch/actions/runs/47029822061) passed 12/12.
+- [PR #26](https://github.com/chriswalker-afk/sunpatch/pull/26) merged at `dc4e8ab…` (tested head `850635f…`): time-limited install tries with one retry. **This was a regression.** The killed try's `apt-get`, started through `sudo`, kept the package lock, so the retry failed at once. Main [run 47235972048](https://github.com/chriswalker-afk/sunpatch/actions/runs/47235972048) failed (`browser (1920x1080)`). It also could not help with a slow, rather than dead, mirror.
+- [PR #28](https://github.com/chriswalker-afk/sunpatch/pull/28) merged at `a3805ac…` (tested head `2d6b55b…`):
+  - **How it works now:** `scripts/ci_install_browser.sh` asks Playwright for its package list (`install-deps --dry-run`) and installs only the packages the runner lacks (7 font packages, 9 `.deb` files) from an Actions cache (`ci-apt-debs-ubuntu-24.04-playwright-1.51.0-v1`).
+  - **Cache miss:** it uses the mirror with one try of up to 12 minutes, with short apt network timeouts and `timeout` run as root so apt stops with it, then saves the packages to the cache.
+  - **Rendering:** the same fonts as before, so unchanged.
+  - **Evidence:** [checkpoint](https://github.com/chriswalker-afk/sunpatch/pull/28#issuecomment-7397947862); a cache-hit job installed the packages in about 8 s. Main [run 47248517749](https://github.com/chriswalker-afk/sunpatch/actions/runs/47248517749) passed 13/13 including the deploy, and saved the main-scope cache.
+- Unit tests in `tests/release.test.js` keep the job limit, the cache step and the guarded install in place. No game, asset or published-build changes.
+- **If a browser job still fails in setup:** re-run only that job (`Re-run failed jobs`); the deploy follows when it passes. After upgrading Playwright, the first run on main fills a new cache.
 
 ## Maintenance
 
