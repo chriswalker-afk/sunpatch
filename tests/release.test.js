@@ -27,11 +27,16 @@ test('browser QA jobs are time-limited so a stuck runner cannot hold the deploy'
   for(const [from,to] of [['  browser:','  browser-sound:'],['  browser-sound:','  deploy:']])
     assert.match(wf.slice(wf.indexOf(from),wf.indexOf(to)),/\n    timeout-minutes: 20\n/,from);
 });
-test('CI browser install has a short per-try limit and one retry',()=>{
+test('CI browser install is time-limited, retried, and kills apt with the try',()=>{
   const wf=read('.github/workflows/scene.yml'),sh=read('scripts/ci_install_browser.sh');
-  assert.equal(wf.split('run: bash scripts/ci_install_browser.sh').length-1,2,'both browser jobs use the retrying install');
+  assert.equal(wf.split('run: bash scripts/ci_install_browser.sh').length-1,2,'both browser jobs use the guarded install');
   assert.ok(!wf.includes('run: python -m playwright install'),'no unguarded install step');
+  assert.match(sh,/timeout --kill-after=20s 4m python -m playwright install chromium/,'browser download is time-limited');
+  // The package step must run timeout as root: under `sudo timeout`, apt-get shares timeout's
+  // process group and dies with it (the #26 version left apt holding the lock).
+  assert.match(sh,/sudo env "PATH=\$PATH" timeout --kill-after=20s 5m python -m playwright install-deps chromium/);
+  assert.match(sh,/Acquire::http::Timeout/,'apt gives up on a dead mirror quickly');
   assert.match(sh,/for attempt in 1 2/);
-  assert.match(sh,/timeout --kill-after=20s 6m python -m playwright install --with-deps chromium/);
+  assert.match(sh,/dpkg --configure -a/);
   assert.ok(!read('scripts/build.py').includes('ci_install_browser'),'CI script is not published');
 });
