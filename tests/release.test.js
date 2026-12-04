@@ -27,11 +27,15 @@ test('browser QA jobs are time-limited so a stuck runner cannot hold the deploy'
   for(const [from,to] of [['  browser:','  browser-sound:'],['  browser-sound:','  deploy:']])
     assert.match(wf.slice(wf.indexOf(from),wf.indexOf(to)),/\n    timeout-minutes: 20\n/,from);
 });
-test('CI browser install has a short per-try limit and one retry',()=>{
+test('CI browser install uses only missing packages, from the Actions cache when possible',()=>{
   const wf=read('.github/workflows/scene.yml'),sh=read('scripts/ci_install_browser.sh');
-  assert.equal(wf.split('run: bash scripts/ci_install_browser.sh').length-1,2,'both browser jobs use the retrying install');
+  assert.equal(wf.split('run: bash scripts/ci_install_browser.sh').length-1,2,'both browser jobs use the guarded install');
+  assert.equal(wf.split('path: ~/.cache/ci-apt-debs').length-1,2,'both browser jobs restore the package cache');
+  assert.ok(wf.indexOf('path: ~/.cache/ci-apt-debs')<wf.indexOf('run: bash scripts/ci_install_browser.sh'),'cache is restored before the install');
   assert.ok(!wf.includes('run: python -m playwright install'),'no unguarded install step');
-  assert.match(sh,/for attempt in 1 2/);
-  assert.match(sh,/timeout --kill-after=20s 6m python -m playwright install --with-deps chromium/);
+  assert.match(sh,/timeout --kill-after=20s 4m python -m playwright install chromium/,'browser download is time-limited');
+  assert.match(sh,/install-deps --dry-run chromium/,'package list comes from Playwright itself');
+  assert.match(sh,/sudo timeout --kill-after=20s 12m sh -c/,'mirror install runs timeout as root, so apt stops with it');
+  assert.match(sh,/Acquire::http::Timeout/,'apt gives up on a dead mirror quickly');
   assert.ok(!read('scripts/build.py').includes('ci_install_browser'),'CI script is not published');
 });
