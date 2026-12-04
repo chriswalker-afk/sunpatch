@@ -1,45 +1,60 @@
 #!/usr/bin/env bash
-# CI only: install Playwright's Chromium and the system packages it needs (including the
-# fonts the screenshots depend on), so that a slow or dead package mirror cannot hang a job.
+# CI only: install Playwright's Chromium and the system packages it needs, including the
+# fonts the screenshots depend on, without letting a slow Ubuntu mirror stall the job.
 #
-# History: on 2026-12-03/04 the install hung several times on GitHub runners. The default
-# mirror (azure.archive.ubuntu.com) stopped answering and apt waited its default timeout on
-# every file before falling back. The first retry wrapper (#26) killed Playwright but not the
-# apt-get it had started through sudo (sudo runs it in its own session), so the retry found
-# the package lock held and failed at once.
-#
-# Now: (1) the browser download and the system packages are separate steps; (2) apt gets
-# short network timeouts so a dead mirror is skipped quickly; (3) the package step runs as
-# root under `timeout`, so apt-get is in timeout's process group and is killed with it;
-# (4) before a retry we wait for any leftover apt/dpkg process and repair dpkg.
+# Background (2026-12-03/04): the runner's package mirror sometimes slows to ~100 KB/s or
+# stops answering. The ~21 MB of fonts then took 6+ minutes or hung, so time-limited retries
+# (#26) failed instead of helping. Now only the packages that are actually missing are
+# installed, from the Actions cache (~/.cache/ci-apt-debs, see scene.yml) when possible.
+# The mirror is used only on a cache miss, with one generous try, and the downloaded
+# packages are saved to that cache for later runs.
 set -u
 export DEBIAN_FRONTEND=noninteractive
+cache="${CI_APT_CACHE:-$HOME/.cache/ci-apt-debs}"
+mkdir -p "$cache"
 
-try() { # try <limit> <command...>: run once, then once more if it fails or times out.
-  local limit=$1; shift
-  for attempt in 1 2; do
-    if "$@"; then return 0; fi
-    echo "::warning::$* — attempt $attempt failed or exceeded $limit"
-    if [ "$attempt" = 1 ]; then recover; fi
-  done
-  return 1
-}
+installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+missing() { for p in $wanted; do installed "$p" || echo "$p"; done; }
 
-recover() { # Wait (up to 60 s) for any apt/dpkg left running, then repair dpkg.
-  for _ in $(seq 30); do
-    pgrep -x 'apt-get|apt|dpkg|http|https' >/dev/null || break
-    sleep 2
-  done
-  sudo pkill -9 -x 'apt-get|apt|dpkg|http|https' 2>/dev/null || true
-  sudo dpkg --configure -a || true
-}
+# 1. The browser itself, from Playwright's CDN: 4-minute tries, one retry.
+for attempt in 1 2; do
+  timeout --kill-after=20s 4m python -m playwright install chromium && break
+  echo "::warning::Chromium download attempt $attempt failed or exceeded 4 minutes"
+  if [ "$attempt" = 2 ]; then echo "::error::Chromium download failed twice"; exit 1; fi
+done
 
-download() { timeout --kill-after=20s 4m python -m playwright install chromium; }
-packages() { sudo env "PATH=$PATH" timeout --kill-after=20s 5m python -m playwright install-deps chromium; }
+# 2. The system packages Playwright asks for, and which of them this runner lacks.
+wanted=$(python -m playwright install-deps --dry-run chromium | grep -o 'no-install-recommends [^"]*' | cut -d' ' -f2-)
+if [ -z "$wanted" ]; then echo "::error::Could not read Playwright's system package list"; exit 1; fi
+need=$(missing | xargs)
+if [ -z "$need" ]; then echo "All $(wc -w <<<"$wanted") system packages already installed"; exit 0; fi
+echo "Missing system packages: $need"
 
-# Short apt network timeouts: a dead mirror is abandoned in seconds, not minutes.
+# 3. From the Actions cache. Only packages that are not installed, so nothing is downgraded.
+debs=()
+for d in "$cache"/*.deb; do
+  [ -e "$d" ] || continue
+  installed "$(dpkg-deb -f "$d" Package)" || debs+=("$d")
+done
+if [ "${#debs[@]}" -gt 0 ]; then
+  echo "Installing ${#debs[@]} cached packages"
+  sudo dpkg -i "${debs[@]}" || sudo dpkg --configure -a || true
+  need=$(missing | xargs)
+  if [ -z "$need" ]; then echo "System packages installed from the cache"; exit 0; fi
+  echo "Still missing after the cache: $need"
+fi
+
+# 4. From the mirror (first run, or Playwright's list changed): one try of up to 12 minutes,
+#    which tolerates a slow mirror; short network timeouts skip a dead one quickly.
+#    Running timeout as root keeps apt-get in its process group, so it stops with the try.
 printf 'Acquire::Retries "3";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' \
   | sudo tee /etc/apt/apt.conf.d/99ci-timeouts >/dev/null
-
-try 4m download || { echo "::error::Chromium download failed twice"; exit 1; }
-try 5m packages || { echo "::error::Chromium system packages failed twice"; exit 1; }
+echo "Installing from the package mirror: $need"
+if ! sudo timeout --kill-after=20s 12m sh -c "apt-get update && apt-get install -y -f --no-install-recommends -o APT::Keep-Downloaded-Packages=true $need"; then
+  echo "::error::System packages could not be installed from the mirror within 12 minutes"
+  exit 1
+fi
+need=$(missing | xargs)
+if [ -n "$need" ]; then echo "::error::Still missing after install: $need"; exit 1; fi
+cp /var/cache/apt/archives/*.deb "$cache"/ 2>/dev/null || true
+echo "Saved $(ls "$cache"/*.deb 2>/dev/null | wc -l) packages for the Actions cache"
